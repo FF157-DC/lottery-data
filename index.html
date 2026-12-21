@@ -318,6 +318,21 @@
   .bl b{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 7px;border-radius:8px;background:#1b2a38;border:1px solid #2a3f52;font-family:Consolas,Menlo,monospace;font-size:13px;color:#e6f1fb;font-weight:600}
   .bl b.sub{background:#1d2b44;border-color:#2f4670;color:#bcd8ff}
   .bl i{color:#6f8296;font-style:normal;margin:0 2px}
+  .bl b.hit{background:linear-gradient(160deg,#2f8f5b,#1f6a42);border-color:#3aa06a;color:#eaffef}
+  .bl b.sub.hit{background:linear-gradient(160deg,#2f8f5b,#1f6a42);border-color:#3aa06a;color:#eaffef}
+  .pick{border:1px solid var(--line);border-radius:10px;background:#0f1720;padding:10px 12px;margin-top:12px}
+  .pick-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;margin-bottom:6px}
+  .pick-head .iss{font-family:Consolas,Menlo,monospace;color:#e6f1fb;font-weight:600;font-size:13px}
+  .pick-head .meta{color:var(--text-mute);font-size:11.5px}
+  .pick-head .btns{display:flex;gap:6px;margin-left:auto}
+  .pick-draw{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0 8px;border-bottom:1px dashed #1e2c3b}
+  .pick-draw .lb2{font-size:11.5px;color:var(--text-mute)}
+  .pick .bets{gap:6px;margin-top:8px}
+  .pick .bets .bet{padding:7px 10px}
+  .bet .rs{font-size:11.5px;color:var(--text-dim);font-family:Consolas,Menlo,monospace}
+  .bet .rs.win{color:#7fe0a8}
+  .tag.ok{color:#7fe0a8;background:rgba(47,143,91,.14);border-color:#2f8f5b}
+  .tag.wait{color:#e6b76a;background:rgba(201,144,47,.12);border-color:#8a6420}
   .bets .bet{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#0f1720}
   .bets .idx{color:var(--text-mute);font-family:Consolas,Menlo,monospace;font-size:12px;min-width:22px}
   .auto{color:#9ed2ff}
@@ -427,6 +442,20 @@
       <span class="hint" id="wbHint">金额按 2.00 元/注计算</span>
     </div>
     <div class="panel-body" id="wbBody">
+      <div class="empty">正在加载…</div>
+    </div>
+  </section>
+
+  <!-- 选号记录 -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>选号记录</h2>
+      <span class="spacer"></span>
+      <span class="hint" id="pickHint">保存的选号将在开奖后自动比对</span>
+      <button class="btn sm" id="pickCopyBtn">复制全部</button>
+      <button class="btn sm" id="pickClearBtn">清空本彩种</button>
+    </div>
+    <div class="panel-body" id="pickBody">
       <div class="empty">正在加载…</div>
     </div>
   </section>
@@ -1112,6 +1141,7 @@
     renderRecords();
     renderAnalysis();
     renderWorkbench();
+    renderPicks();
   }
 
   function load(game, force){
@@ -2422,6 +2452,18 @@
     else if(WB.mode==="dan") html = viewDan(g);
     else html = viewQuick(g);
     body.innerHTML = html;
+    try{
+      const picks = curBets(g);
+      if(picks && picks.length){
+        const bar = document.createElement("div");
+        bar.className = "wb-row";
+        bar.style.marginTop = "12px";
+        bar.innerHTML = '<span class="lb">选号记录</span>'
+          + '<span class="hint">把当前 '+picks.length+' 注保存为一条记录，开奖后自动比对命中与正确率</span>'
+          + '<button class="btn primary" data-act="p-save">记录本期选号</button>';
+        body.appendChild(bar);
+      }
+    }catch(e){}
   }
 
   function viewQuick(g){
@@ -2803,6 +2845,7 @@
           if(g.digits){ if(lockCount(WB.dan.pos)) copyText(betsText(lockBets(), true)); }
           else if(danCount(g).total) copyText(betsText(danBets(g), false));
           break;
+        case "p-save": savePick(); break;
         default: return;
       }
       renderWorkbench();
@@ -2838,6 +2881,282 @@
         WB.disc.manual[k] = WB.disc.manual[k] || {};
         WB.disc.manual[k][act==="dmin"?"min":"max"] = el.value;
       }
+    });
+  }
+
+  /* ================= 选号记录：存储 / 开奖比对 / 正确率统计 ================= */
+  const PICK_KEY = "lottery_picks_v1";
+  const PICK_MAX_REC = 200;
+  const PICK_MAX_BET = 200;
+
+  const PICK_SRC = {quick:"快捷策略", smart:"智能推荐", disc:"离散型筛选", multi:"复式选号", dan:"胆拖选号", lock:"定位锁定"};
+  const DLT_PRIZE = {"5+2":"一等奖","5+1":"二等奖","5+0":"三等奖","4+2":"四等奖","4+1":"五等奖","3+2":"六等奖","4+0":"七等奖","3+1":"八等奖","2+2":"八等奖","3+0":"九等奖","2+1":"九等奖","1+2":"九等奖","0+2":"九等奖"};
+  const SSQ_PRIZE = {"6+1":"一等奖","6+0":"二等奖","5+1":"三等奖","5+0":"四等奖","4+1":"四等奖","4+0":"五等奖","3+1":"五等奖","2+1":"六等奖","1+1":"六等奖","0+1":"六等奖"};
+
+  function readPickStore(){
+    try{
+      const o = JSON.parse(localStorage.getItem(PICK_KEY) || "{}");
+      return (o && typeof o === "object" && !(o instanceof Array)) ? o : {};
+    }catch(e){ return {}; }
+  }
+  function writePickStore(o){
+    try{ localStorage.setItem(PICK_KEY, JSON.stringify(o)); }
+    catch(e){ toast("浏览器本地存储不可用，记录未能保存"); }
+  }
+  function pickList(game){
+    const arr = readPickStore()[game];
+    return Object.prototype.toString.call(arr) === "[object Array]" ? arr : [];
+  }
+  function savePickList(game, arr){
+    const all = readPickStore();
+    all[game] = arr.slice(0, PICK_MAX_REC);
+    writePickStore(all);
+  }
+
+  function drawMainOf(it, game){
+    if(!it) return [];
+    const g = GAMES[game];
+    if(g.digits) return (it.digits || []).map(Number);
+    return ((game === "dlt" ? it.front : it.red) || []).map(Number);
+  }
+  function drawSubOf(it, game){
+    const g = GAMES[game];
+    if(!it || g.digits) return [];
+    if(game === "dlt") return (it.back || []).map(Number);
+    return (it.blue == null || it.blue === "") ? [] : [Number(it.blue)];
+  }
+  function findDraw(issue){
+    const key = String(issue);
+    for(let i=0;i<state.all.length;i++){
+      if(String(state.all[i].issue) === key) return state.all[i];
+    }
+    return null;
+  }
+  function guessNextIssue(){
+    if(!state.all.length) return "";
+    const cur = String(state.all[0].issue || "");
+    const m = cur.match(/^(.*?)(\d{3})$/);
+    if(!m) return cur;
+    let seq = String(parseInt(m[2], 10) + 1);
+    while(seq.length < 3) seq = "0" + seq;
+    return m[1] + seq;
+  }
+
+  function pickHit(bet, draw, game){
+    const g = GAMES[game];
+    const myM = (bet.main || []).map(Number), myS = (bet.sub || []).map(Number);
+    if(!draw) return null;
+    if(g.digits){
+      const d = drawMainOf(draw, game);
+      let hits = 0; const marks = [];
+      for(let i=0;i<g.mainPick;i++){
+        const ok = myM[i] === d[i];
+        if(ok) hits++;
+        marks.push(ok ? "hit" : "");
+      }
+      return {mHits:hits, sHits:0, marks:marks, sMarks:[], ratio:hits/g.mainPick, prize:(hits === g.mainPick ? "一等奖" : "")};
+    }
+    const dm = drawMainOf(draw, game), ds = drawSubOf(draw, game);
+    const mHits = myM.filter(function(n){ return dm.indexOf(n) >= 0; }).length;
+    const sHits = myS.filter(function(n){ return ds.indexOf(n) >= 0; }).length;
+    const key = mHits + "+" + sHits;
+    const prize = (game === "dlt") ? (DLT_PRIZE[key] || "") : (SSQ_PRIZE[key] || "");
+    return {mHits:mHits, sHits:sHits,
+      marks:myM.map(function(n){ return dm.indexOf(n) >= 0 ? "hit" : ""; }),
+      sMarks:myS.map(function(n){ return ds.indexOf(n) >= 0 ? "hit" : ""; }),
+      ratio:(mHits + sHits) / (g.mainPick + g.subPick), prize:prize};
+  }
+
+  function pickBallsHTML(main, sub, hit, raw){
+    const f = raw ? function(n){ return String(n); } : pad2;
+    const mk = (hit && hit.marks) || [], sm = (hit && hit.sMarks) || [];
+    let h = '<span class="bl">';
+    h += (main || []).map(function(n,i){ return '<b class="' + (mk[i] || "") + '">' + f(n) + '</b>'; }).join("");
+    if(sub && sub.length) h += '<i>+</i>' + sub.map(function(n,i){ return '<b class="sub ' + (sm[i] || "") + '">' + f(n) + '</b>'; }).join("");
+    h += '</span>';
+    return h;
+  }
+
+  function curBets(g){
+    if(WB.mode === "quick") return WB.quick.res || [];
+    if(WB.mode === "smart") return WB.smart.res || [];
+    if(WB.mode === "disc") return WB.disc.res || [];
+    if(WB.mode === "multi") return multiBets(g);
+    if(WB.mode === "dan") return g.digits ? lockBets() : danBets(g);
+    return [];
+  }
+
+  function savePick(){
+    const g = GAMES[state.game];
+    let bets = curBets(g) || [];
+    if(!bets.length){ toast("请先生成或选择号码"); return; }
+    const issue = guessNextIssue();
+    if(!issue){ toast("暂无最新期号，无法记录"); return; }
+    let cut = false;
+    if(bets.length > PICK_MAX_BET){ bets = bets.slice(0, PICK_MAX_BET); cut = true; }
+    const src = (WB.mode === "dan") ? (g.digits ? PICK_SRC.lock : PICK_SRC.dan) : (PICK_SRC[WB.mode] || "");
+    const rec = {
+      id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      issue: issue,
+      at: Date.now(),
+      src: src,
+      bets: bets.map(function(b){ return {main:(b.main || []).map(Number), sub:(b.sub || []).map(Number)}; })
+    };
+    const list = pickList(state.game);
+    list.unshift(rec);
+    savePickList(state.game, list);
+    renderPicks();
+    toast("已记录 " + rec.bets.length + " 注 · 目标期号 " + issue + (cut ? "（超出部分未记录）" : ""));
+  }
+
+  function pickStats(game, list){
+    const st = {recs:list.length, bets:0, drawn:0, waiting:0, ratioSum:0, win:0, best:null};
+    list.forEach(function(rec){
+      const draw = findDraw(rec.issue);
+      (rec.bets || []).forEach(function(b){
+        st.bets++;
+        const hit = pickHit(b, draw, game);
+        if(!hit){ st.waiting++; return; }
+        st.drawn++;
+        st.ratioSum += hit.ratio;
+        if(hit.prize) st.win++;
+        const score = hit.mHits * 10 + hit.sHits;
+        if(!st.best || score > st.best.score) st.best = {score:score, m:hit.mHits, s:hit.sHits, issue:rec.issue};
+      });
+    });
+    return st;
+  }
+
+  function renderPicks(){
+    const body = $("pickBody");
+    if(!body) return;
+    const game = state.game, g = GAMES[game];
+    const list = pickList(game);
+    const hint = $("pickHint");
+    if(hint) hint.textContent = list.length ? ("本彩种已保存 " + list.length + " 组方案 · 开奖后自动比对") : "保存的选号将在开奖后自动比对";
+    if(!list.length){
+      body.innerHTML = '<div class="empty">暂无选号记录。在「选号工作台」生成或选好号码后，点击「记录本期选号」保存；该期开奖数据到位后会在这里自动显示命中情况与正确率。</div>';
+      return;
+    }
+    const st = pickStats(game, list);
+    const h = [];
+    h.push('<div class="kv">'
+      + '<span class="item">方案数：<b>' + st.recs + '</b></span>'
+      + '<span class="item">总注数：<b>' + st.bets + '</b></span>'
+      + '<span class="item">已开奖：<b>' + st.drawn + '</b> 注</span>'
+      + '<span class="item">待开奖：<b>' + st.waiting + '</b> 注</span>'
+      + '<span class="item">平均命中率：<b>' + (st.drawn ? (st.ratioSum / st.drawn * 100).toFixed(1) + "%" : "—") + '</b></span>'
+      + '<span class="item">中奖注数：<b>' + (st.drawn ? st.win : "—") + '</b></span>'
+      + '</div>');
+    if(st.best){
+      h.push('<div class="wb-tip">最佳命中：第 ' + esc(st.best.issue) + ' 期 '
+        + (g.digits ? ("命中 " + st.best.m + " / " + g.mainPick + " 位")
+                    : (g.mainLabel + " " + st.best.m + " / " + g.mainPick + " · " + g.subLabel + " " + st.best.s + " / " + g.subPick))
+        + '。正确率＝单注命中号码数 ÷ 单注号码数；彩票开奖完全随机，历史统计不构成预测依据，仅供娱乐参考。</div>');
+    }else{
+      h.push('<div class="wb-tip">当前记录尚无对应开奖数据；开奖数据更新后会自动比对，无需手动操作。若期号与真实开奖不一致，可点「改期号」修正。</div>');
+    }
+    list.forEach(function(rec){
+      const draw = findDraw(rec.issue);
+      h.push('<div class="pick">');
+      h.push('<div class="pick-head">'
+        + '<span class="iss">期号 ' + esc(rec.issue) + '</span>'
+        + (draw ? '<span class="tag ok">已开奖</span>' : '<span class="tag wait">待开奖</span>')
+        + '<span class="meta">' + (rec.src ? esc(rec.src) + ' · ' : '') + (rec.bets || []).length + ' 注 · ' + fmtTime(rec.at) + '</span>'
+        + '<span class="btns"><button class="btn sm" data-act="p-issue" data-id="' + esc(rec.id) + '">改期号</button>'
+        + '<button class="btn sm" data-act="p-del" data-id="' + esc(rec.id) + '">删除</button></span>'
+        + '</div>');
+      if(draw){
+        h.push('<div class="pick-draw"><span class="lb2">开奖号码</span>'
+          + pickBallsHTML(drawMainOf(draw, game), drawSubOf(draw, game), null, g.digits)
+          + '<span class="lb2">' + (draw.date ? esc(draw.date) : '') + '</span></div>');
+      }
+      h.push('<div class="bets">');
+      (rec.bets || []).forEach(function(b, i){
+        const hit = pickHit(b, draw, game);
+        let rs, win = false;
+        if(hit){
+          win = !!hit.prize;
+          rs = (g.digits
+            ? ("命中 " + hit.mHits + " / " + g.mainPick + " 位")
+            : (g.mainLabel + " " + hit.mHits + " / " + g.mainPick + " · " + g.subLabel + " " + hit.sHits + " / " + g.subPick + " · " + Math.round(hit.ratio * 100) + "%"))
+            + (hit.prize ? (" · " + hit.prize) : "");
+        }else{
+          rs = "待开奖";
+        }
+        h.push('<div class="bet"><span class="idx">' + (i + 1) + '</span>'
+          + pickBallsHTML(b.main || [], b.sub || [], hit, g.digits)
+          + '<span class="rs' + (win ? ' win' : '') + '">' + rs + '</span></div>');
+      });
+      h.push('</div>');
+      h.push('</div>');
+    });
+    body.innerHTML = h.join("");
+  }
+
+  function pickBind(){
+    const body = $("pickBody");
+    if(body){
+      body.addEventListener("click", function(ev){
+        const el = ev.target.closest("[data-act]");
+        if(!el) return;
+        const act = el.getAttribute("data-act");
+        const id = el.getAttribute("data-id");
+        const list = pickList(state.game);
+        let idx = -1;
+        for(let i=0;i<list.length;i++) if(String(list[i].id) === String(id)){ idx = i; break; }
+        if(idx < 0) return;
+        if(act === "p-del"){
+          if(!window.confirm("删除期号 " + list[idx].issue + " 的这条选号记录？")) return;
+          list.splice(idx, 1);
+          savePickList(state.game, list);
+          renderPicks();
+          toast("已删除该记录");
+        }else if(act === "p-issue"){
+          const v = window.prompt("修改这条记录对应的开奖期号（用于与开奖数据比对）：", String(list[idx].issue));
+          if(v === null) return;
+          const nv = String(v).trim();
+          if(!nv){ return; }
+          list[idx].issue = nv;
+          savePickList(state.game, list);
+          renderPicks();
+          toast("期号已更新为 " + nv);
+        }
+      });
+    }
+    const clr = $("pickClearBtn");
+    if(clr) clr.addEventListener("click", function(){
+      const n = pickList(state.game).length;
+      if(!n){ toast("当前彩种暂无选号记录"); return; }
+      if(!window.confirm("清空 " + GAMES[state.game].name + " 的 " + n + " 组选号记录？清空后不可恢复。")) return;
+      savePickList(state.game, []);
+      renderPicks();
+      toast("已清空本彩种选号记录");
+    });
+    const cp = $("pickCopyBtn");
+    if(cp) cp.addEventListener("click", function(){
+      const game = state.game, g = GAMES[game], list = pickList(game);
+      if(!list.length){ toast("暂无选号记录"); return; }
+      const lines = [];
+      list.forEach(function(rec){
+        const draw = findDraw(rec.issue);
+        lines.push("== 期号 " + rec.issue + (rec.src ? " · " + rec.src : "") + " · " + (rec.bets || []).length + " 注 ==");
+        if(draw){
+          lines.push("开奖："
+            + drawMainOf(draw, game).map(g.digits ? String : pad2).join(" ")
+            + (g.digits ? "" : ("  +  " + drawSubOf(draw, game).map(pad2).join(" ")))
+            + "   " + (draw.date || ""));
+        }
+        (rec.bets || []).forEach(function(b, i){
+          const hit = pickHit(b, draw, game);
+          let s = "第" + (i + 1) + "注  " + (b.main || []).map(g.digits ? String : pad2).join(" ");
+          if(b.sub && b.sub.length) s += "  +  " + b.sub.map(pad2).join(" ");
+          if(hit) s += "  |  " + (g.digits ? ("命中 " + hit.mHits + "/" + g.mainPick) : (g.mainLabel + " " + hit.mHits + "/" + g.mainPick + " " + g.subLabel + " " + hit.sHits + "/" + g.subPick)) + (hit.prize ? (" " + hit.prize) : "");
+          else s += "  |  待开奖";
+          lines.push(s);
+        });
+      });
+      copyText(lines.join("\n"));
     });
   }
 
@@ -2921,7 +3240,7 @@
       }
       var p = localPayload(g);
       if(p) applyPayload(p);
-      else { state.all = []; state.ok = false; state.source = ""; renderStatus(); renderRecords(); renderAnalysis(); renderWorkbench(); }
+      else { state.all = []; state.ok = false; state.source = ""; renderStatus(); renderRecords(); renderAnalysis(); renderWorkbench(); renderPicks(); }
     }
     function doPreview(){
       var g = GAME, r = impParse(ta.value, g);
@@ -3022,6 +3341,8 @@
   }
   initImport();
   wbBind();
+  pickBind();
+  renderPicks();
   load("dlt", false);
 })();
 </script>

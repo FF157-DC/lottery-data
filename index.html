@@ -555,6 +555,14 @@
   /* ================= 加载数据 ================= */
   const FETCH_TIMEOUT = 20000;
 
+  // 静态托管（GitHub Pages / Cloudflare Pages / 本地文件）没有后端 /api/history，
+  // 必须直接走官方接口，否则必然 404 并回退内嵌数据。
+  function isStaticHost(){
+    if(state.fileMode) return true;
+    if(location.protocol !== "http:" && location.protocol !== "https:") return true;
+    return /\.(github\.io|pages\.dev|netlify\.app|vercel\.app|web\.app)$/i.test(location.hostname);
+  }
+
   function classifyError(err){
     // 返回可定位的失败原因
     if(state.fileMode){
@@ -887,7 +895,7 @@
     if(state.loading) return;
     state.game = game || state.game;
 
-    if(state.fileMode){
+    if(isStaticHost()){
       const localFirst = localPayload(state.game);
       if(localFirst) applyPayload(localFirst);
       autoUpdate(state.game, !!force);
@@ -1644,7 +1652,7 @@
   });
 
   $("refreshBtn").addEventListener("click", ()=>{
-    if(state.fileMode){ autoUpdate(state.game, true); } else { load(state.game, true); }
+    if(isStaticHost()){ autoUpdate(state.game, true); } else { load(state.game, true); }
   });
 
   let resizeTimer = null;
@@ -2644,18 +2652,22 @@
   }
 
   /* ================= 启动 ================= */
-  if(state.fileMode){
+  if(isStaticHost()){
     const warn = $("fileWarn");
     if(warn){
       const E = window.__EMBEDDED__ || {};
       const D = E.data || {};
       warn.className = "env-warn show";
-      warn.innerHTML = "<b>离线版</b>：开奖数据已内嵌在本页面，打开即自动联网更新最新开奖，无网络时使用本机已有的历史数据。<br>"
-        + "数据截至 <b>" + (E.updatedAtText || "—") + "</b>，内含 "
-        + (D.dlt ? D.dlt.length : 0) + " 期大乐透 / "
-        + (D.ssq ? D.ssq.length : 0) + " 期双色球 / "
-        + (D.pl5 ? D.pl5.length : 0) + " 期排列五。"
-        + "刷新按钮在本页单独打开时无效，页面始终使用内嵌数据；如需更新到期最新，请在电脑上使用联网版或重新获取离线文件。";
+      warn.innerHTML = state.fileMode
+        ? ("<b>离线版</b>：开奖数据已内嵌在本页面，不需要联网、不需要电脑，随时可用。<br>"
+           + "数据截至 <b>" + (E.updatedAtText || "—") + "</b>，内含 "
+           + (D.dlt ? D.dlt.length : 0) + " 期大乐透 / "
+           + (D.ssq ? D.ssq.length : 0) + " 期双色球 / "
+           + (D.pl5 ? D.pl5.length : 0) + " 期排列五。<br>"
+           + "本地文件受浏览器同源策略限制，无法联网更新；需要自动更新请直接打开在线版网址。")
+        : ("<b>在线版</b>：打开即自动联网更新大乐透与排列五；双色球如遇官方接口限制，则使用内嵌历史数据。<br>"
+           + "内嵌基线数据截至 <b>" + (E.updatedAtText || "—") + "</b>，共 "
+           + (D.dlt ? D.dlt.length : 0) + " / " + (D.ssq ? D.ssq.length : 0) + " / " + (D.pl5 ? D.pl5.length : 0) + " 期。");
     }
   }
   wbBind();
@@ -2664,4 +2676,3 @@
 </script>
 </body>
 </html>
-

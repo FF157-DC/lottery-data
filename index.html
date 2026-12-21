@@ -1,0 +1,2666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>彩票数据分析 · 开奖记录与统计</title>
+<style>
+  :root{
+    --bg:#0b0f14;
+    --bg-soft:#111823;
+    --panel:#131c27;
+    --panel-2:#18232f;
+    --line:#22303f;
+    --line-soft:#1b2733;
+    --text:#e6edf5;
+    --text-dim:#93a3b5;
+    --text-mute:#6c7d90;
+    --accent:#3ea6ff;
+    --accent-soft:rgba(62,166,255,.14);
+    --red:#e0524b;
+    --blue:#3d7cf0;
+    --orange:#e08d3c;
+    --green:#2fa96b;
+    --warn:#e0a13c;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:"Microsoft YaHei","PingFang SC","Helvetica Neue",Arial,sans-serif;
+    font-size:14px;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent);text-decoration:none}
+  .wrap{max-width:1240px;margin:0 auto;padding:20px 18px 48px}
+
+  /* ---------- 顶部 ---------- */
+  header.top{
+    background:linear-gradient(180deg,#101a25 0%,#0d141d 100%);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:18px 20px 16px;
+  }
+  .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .brand h1{font-size:19px;margin:0;letter-spacing:.5px;font-weight:600}
+  .brand span.sub{color:var(--text-mute);font-size:12px}
+
+  .tabs{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .tab{
+    appearance:none;cursor:pointer;
+    background:var(--panel);color:var(--text-dim);
+    border:1px solid var(--line);border-radius:8px;
+    padding:8px 18px;font-size:13.5px;font-family:inherit;
+    transition:all .16s ease;
+  }
+  .tab:hover{color:var(--text);border-color:#2d4256}
+  .tab.active{
+    background:var(--accent-soft);color:#8ecbff;
+    border-color:#2f6d9e;font-weight:600;
+  }
+
+  .status{
+    display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;
+    margin-top:14px;padding-top:14px;border-top:1px solid var(--line-soft);
+    font-size:12.5px;color:var(--text-dim);
+  }
+  .status .item{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex:0 0 auto}
+  .dot.warn{background:var(--warn)}
+  .dot.bad{background:var(--red)}
+  .status strong{color:var(--text);font-weight:600}
+  .btn{
+    appearance:none;cursor:pointer;font-family:inherit;font-size:13px;
+    background:var(--panel-2);color:var(--text);
+    border:1px solid var(--line);border-radius:8px;padding:7px 14px;
+    transition:all .16s ease;
+  }
+  .btn:hover{border-color:#33506a;background:#1d2a38}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.primary{background:var(--accent-soft);border-color:#2f6d9e;color:#9ed2ff}
+  .btn.primary:hover{background:rgba(62,166,255,.22)}
+  .btn.sm{padding:4px 10px;font-size:12px;border-radius:6px}
+  .spacer{flex:1}
+
+  /* ---------- 面板 ---------- */
+  section.panel{
+    margin-top:16px;background:var(--panel);
+    border:1px solid var(--line);border-radius:var(--radius);
+    overflow:hidden;
+  }
+  .panel-head{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:14px 18px;border-bottom:1px solid var(--line-soft);
+    background:var(--panel-2);
+  }
+  .panel-head h2{margin:0;font-size:15px;font-weight:600;letter-spacing:.4px}
+  .panel-head .hint{font-size:12px;color:var(--text-mute)}
+  .panel-body{padding:16px 18px}
+
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  input[type="text"]{
+    background:#0e151d;border:1px solid var(--line);border-radius:8px;
+    color:var(--text);font-family:inherit;font-size:13px;
+    padding:7px 12px;width:200px;outline:none;
+  }
+  input[type="text"]:focus{border-color:#33628a}
+  select{
+    background:#0e151d;border:1px solid var(--line);border-radius:8px;
+    color:var(--text);font-family:inherit;font-size:13px;padding:7px 10px;outline:none;
+  }
+
+  /* ---------- 表格 ---------- */
+  .table-scroll{overflow-x:auto;border:1px solid var(--line-soft);border-radius:8px}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:620px}
+  thead th{
+    background:#0f1720;color:var(--text-mute);font-weight:600;font-size:12px;
+    text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);
+    white-space:nowrap;position:sticky;top:0;
+  }
+  tbody td{padding:9px 12px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#16202c}
+  tbody tr.lp{background:var(--accent-soft)}
+  .issue{font-family:Consolas,Menlo,monospace;color:#b9cade;letter-spacing:.3px}
+  .date{color:var(--text-dim);font-family:Consolas,Menlo,monospace;font-size:12.5px;white-space:nowrap}
+  .balls{display:flex;gap:5px;flex-wrap:wrap}
+  .ball{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:27px;height:27px;border-radius:50%;
+    font-size:12.5px;font-weight:600;font-family:Consolas,Menlo,monospace;
+    color:#fff;flex:0 0 auto;
+  }
+  .ball.red{background:linear-gradient(160deg,#e0524b,#b3392f)}
+  .ball.blue{background:linear-gradient(160deg,#3d7cf0,#2a55b3)}
+  .ball.orange{background:linear-gradient(160deg,#e08d3c,#b26b23)}
+  .ball.digit{
+    border-radius:7px;background:#1e2c3b;color:#cfe0f2;
+    border:1px solid #2b3f52;font-weight:600;
+  }
+  .empty{
+    padding:34px 16px;text-align:center;color:var(--text-mute);font-size:13px;
+  }
+  .empty strong{display:block;color:var(--warn);font-weight:600;margin-bottom:6px;font-size:13.5px}
+  .empty code{color:#9ed2ff;background:#0e151d;padding:1px 6px;border-radius:4px;font-size:12px}
+
+  .pager{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin-top:12px;font-size:12.5px;color:var(--text-dim);flex-wrap:wrap}
+
+  /* ---------- 分析 ---------- */
+  .range-tabs{display:flex;gap:8px;flex-wrap:wrap}
+  .range-tab{
+    appearance:none;cursor:pointer;font-family:inherit;font-size:12.5px;
+    background:#0e151d;color:var(--text-dim);
+    border:1px solid var(--line);border-radius:16px;padding:5px 14px;
+  }
+  .range-tab.active{background:var(--accent-soft);color:#8ecbff;border-color:#2f6d9e}
+
+  .stat-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:4px 0 18px}
+  .stat-card{
+    background:var(--panel-2);border:1px solid var(--line-soft);border-radius:8px;
+    padding:11px 13px;
+  }
+  .stat-card .k{font-size:11.5px;color:var(--text-mute);letter-spacing:.3px}
+  .stat-card .v{font-size:19px;font-weight:600;color:#dbe8f6;font-family:Consolas,Menlo,monospace;margin-top:2px}
+  .stat-card .v small{font-size:11.5px;color:var(--text-mute);font-weight:400;font-family:inherit;margin-left:4px}
+
+  h3.blk{
+    font-size:13.5px;font-weight:600;color:#c7d7e8;margin:20px 0 10px;
+    padding-left:9px;border-left:3px solid var(--accent);
+  }
+  h3.blk:first-child{margin-top:2px}
+
+  .numgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+  .numcell{
+    background:var(--panel-2);border:1px solid var(--line-soft);border-radius:8px;
+    padding:8px 10px;display:flex;flex-direction:column;gap:3px;
+  }
+  .numcell .n{font-size:14px;font-weight:600;font-family:Consolas,Menlo,monospace;color:#dbe8f6}
+  .numcell .row{font-size:11.5px;color:var(--text-mute);display:flex;justify-content:space-between}
+  .numcell .row b{color:#b9cade;font-weight:600;font-family:Consolas,Menlo,monospace}
+  .numcell.hot{border-color:#6b3b38;background:linear-gradient(160deg,#2a1c1c,#1c1517)}
+  .numcell.hot .n{color:#ff9c93}
+  .numcell.cold{border-color:#28455f;background:linear-gradient(160deg,#141f2c,#121a24)}
+  .numcell.cold .n{color:#8fc4ef}
+  .legend{display:flex;gap:16px;font-size:11.5px;color:var(--text-mute);margin:6px 0 10px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+
+  .charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .chart-box{background:var(--panel-2);border:1px solid var(--line-soft);border-radius:8px;padding:12px 14px}
+  .chart-box h4{margin:0 0 8px;font-size:12.5px;font-weight:600;color:#c7d7e8;letter-spacing:.3px}
+  .chart-box canvas{display:block;width:100%;height:170px}
+  .chart-box .cap{font-size:11px;color:var(--text-mute);margin-top:6px}
+
+  table.mini{min-width:0;font-size:12.5px}
+  table.mini thead th{padding:8px 10px;position:static}
+  table.mini tbody td{padding:7px 10px;font-family:Consolas,Menlo,monospace;color:#c2d3e4}
+  table.mini tbody td:first-child{color:#8ea6bd}
+  table.mini tbody tr:hover{background:#16202c}
+
+  footer.foot{
+    margin-top:22px;padding:16px 18px;border-radius:var(--radius);
+    background:#12191f;border:1px solid #24303c;
+    font-size:12.5px;color:var(--text-dim);line-height:1.8;
+  }
+  footer.foot .risk{color:#e6b76a}
+  footer.foot .meta{color:var(--text-mute);font-size:12px;margin-top:8px}
+
+  .toast{
+    position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(20px);
+    background:#1d2b3a;color:#dbe8f6;border:1px solid #2f4358;
+    padding:9px 18px;border-radius:8px;font-size:13px;
+    opacity:0;pointer-events:none;transition:all .22s ease;z-index:99;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ---------- 环境提示 ---------- */
+  .env-warn{
+    display:none;margin-bottom:14px;padding:12px 16px;border-radius:10px;
+    background:linear-gradient(160deg,#2d1f14,#1e1710);
+    border:1px solid #6b4a22;color:#f0c78a;font-size:13px;line-height:1.7;
+  }
+  .env-warn.show{display:block}
+  .env-warn b{color:#ffd79a}
+  .env-warn code{background:#0e151d;color:#9ed2ff;padding:1px 6px;border-radius:4px;font-size:12.5px}
+
+  /* ---------- 选号工作台 ---------- */
+  .wb-tabs{display:flex;gap:8px;flex-wrap:wrap}
+  .wb-tab{
+    appearance:none;cursor:pointer;font-family:inherit;font-size:12.5px;
+    background:#0e151d;color:var(--text-dim);
+    border:1px solid var(--line);border-radius:16px;padding:5px 15px;
+    transition:all .16s ease;
+  }
+  .wb-tab:hover{color:var(--text);border-color:#2d4256}
+  .wb-tab.active{background:var(--accent-soft);color:#8ecbff;border-color:#2f6d9e;font-weight:600}
+  .wb-tab.disabled{opacity:.45;cursor:not-allowed}
+
+  .wb-block{margin-bottom:16px}
+  .wb-block:last-child{margin-bottom:0}
+  .wb-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .wb-row .lb{font-size:12.5px;color:var(--text-dim);min-width:74px}
+  .wb-tip{font-size:12px;color:var(--text-mute);line-height:1.7}
+  .wb-tip.warn{color:#e6b76a}
+
+  .zone-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 6px}
+  .zone-line .tag{
+    font-size:11.5px;color:#9ed2ff;background:var(--accent-soft);
+    border:1px solid #2f6d9e;border-radius:5px;padding:2px 8px;
+  }
+  .pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:6px;max-width:820px}
+  .pk{
+    appearance:none;cursor:pointer;font-family:Consolas,Menlo,monospace;
+    border:1px solid #26384a;background:#101821;color:#93a3b5;
+    border-radius:7px;padding:6px 0;font-size:12.5px;text-align:center;
+    transition:all .12s ease;user-select:none;
+  }
+  .pk:hover{border-color:#3a5570;color:#dbe8f6}
+  .pk.on{background:#243a52;border-color:#4a86b8;color:#eaf4ff;font-weight:600}
+  .pk.on.dan{background:#5a2f2b;border-color:#a0564d;color:#ffd6d0}
+  .pk.on.drag{background:#1f3d33;border-color:#3d8a6b;color:#c7f2df}
+  .pk.on.lock{background:#3b2f56;border-color:#6c58a0;color:#ded3ff}
+  .pool.pos{grid-template-columns:repeat(10,minmax(0,1fr));max-width:none}
+
+  .kv{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0 4px;font-size:13px}
+  .kv .item{color:var(--text-dim)}
+  .kv .item b{color:#eaf4ff;font-family:Consolas,Menlo,monospace;font-size:15px;font-weight:600}
+  .kv .item.money b{color:#7fe0a8}
+
+  .bets{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .bet{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    background:var(--panel-2);border:1px solid var(--line-soft);border-radius:8px;padding:9px 12px;
+  }
+  .bet .no{font-size:11.5px;color:var(--text-mute);font-family:Consolas,Menlo,monospace;min-width:34px}
+  .bet .ok{color:#7fe0a8;font-size:11.5px}
+  .bet .no-hit{color:#e6b76a;font-size:11.5px}
+
+  table.cond{min-width:720px;font-size:12.5px}
+  table.cond thead th{padding:8px 10px;position:static}
+  table.cond tbody td{padding:7px 10px;vertical-align:middle;color:#c2d3e4}
+  table.cond .cname{color:#dbe8f6;font-weight:600;white-space:nowrap}
+  table.cond input[type="number"],table.cond input[type="text"]{
+    width:72px;padding:4px 7px;font-size:12px;border-radius:6px;
+    background:#0e151d;border:1px solid var(--line);color:var(--text);
+    font-family:Consolas,Menlo,monospace;outline:none;
+  }
+  table.cond input[type="number"]:focus{border-color:#33628a}
+  .hit{color:#7fe0a8;font-weight:600}
+  .miss{color:#ef8b83;font-weight:600}
+  .off{color:var(--text-mute)}
+  .seg-mini{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .seg-mini button{
+    appearance:none;cursor:pointer;font-family:inherit;font-size:11.5px;
+    background:#0e151d;color:var(--text-mute);border:none;padding:4px 10px;
+  }
+  .seg-mini button.on{background:var(--accent-soft);color:#9ed2ff;font-weight:600}
+
+  @media (max-width:880px){
+    .charts{grid-template-columns:1fr}
+    .pool{grid-template-columns:repeat(auto-fill,minmax(32px,1fr))}
+    .pool.pos{grid-template-columns:repeat(10,minmax(0,1fr))}
+    table.cond{min-width:640px}
+    .wrap{padding:14px 12px 40px}
+    header.top{padding:14px 14px 12px}
+    .panel-body{padding:13px 13px}
+    .panel-head{padding:12px 13px}
+    .brand h1{font-size:17px}
+    .tab{padding:7px 14px;font-size:13px}
+    input[type="text"]{width:100%}
+    .toolbar{gap:8px}
+  }
+  /* ---------- 选号工作台：结果展示 ---------- */
+  .sel{background:#0f1a24;border:1px solid var(--line);color:var(--text);border-radius:6px;padding:5px 8px;font-size:12.5px;font-family:inherit}
+  .sel:focus{outline:none;border-color:#33628a}
+  .bl{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .bl b{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 7px;border-radius:8px;background:#1b2a38;border:1px solid #2a3f52;font-family:Consolas,Menlo,monospace;font-size:13px;color:#e6f1fb;font-weight:600}
+  .bl b.sub{background:#1d2b44;border-color:#2f4670;color:#bcd8ff}
+  .bl i{color:#6f8296;font-style:normal;margin:0 2px}
+  .bets .bet{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#0f1720}
+  .bets .idx{color:var(--text-mute);font-family:Consolas,Menlo,monospace;font-size:12px;min-width:22px}
+  .auto{color:#9ed2ff}
+  .kv .item.ok b{color:#7fe0a8}
+  .wb-tip code{background:#0e151d;color:#9ed2ff;padding:1px 5px;border-radius:4px}
+</style>
+<script id="embeddedData">window.__EMBEDDED__={"data":{"dlt":[{"issue":"26145","date":"2026-12-19","front":[13,16,17,25,29],"back":[1,10]},{"issue":"26144","date":"2026-12-16","front":[11,23,24,26,31],"back":[6,12]},{"issue":"26143","date":"2026-12-14","front":[1,4,21,25,28],"back":[6,10]},{"issue":"26142","date":"2026-12-12","front":[13,23,28,31,35],"back":[3,9]},{"issue":"26141","date":"2026-12-09","front":[1,2,6,18,34],"back":[8,11]},{"issue":"26140","date":"2026-12-07","front":[2,4,12,18,27],"back":[5,12]},{"issue":"26139","date":"2026-12-05","front":[3,13,17,29,32],"back":[4,5]},{"issue":"26138","date":"2026-12-02","front":[5,6,8,17,19],"back":[6,8]},{"issue":"26137","date":"2026-11-30","front":[1,6,10,17,26],"back":[2,5]},{"issue":"26136","date":"2026-11-28","front":[1,12,24,28,32],"back":[1,8]},{"issue":"26135","date":"2026-11-25","front":[1,8,20,24,33],"back":[3,4]},{"issue":"26134","date":"2026-11-23","front":[4,15,17,24,31],"back":[6,9]},{"issue":"26133","date":"2026-11-21","front":[10,11,25,30,32],"back":[9,10]},{"issue":"26132","date":"2026-11-18","front":[2,9,16,26,35],"back":[6,11]},{"issue":"26131","date":"2026-11-16","front":[2,11,18,19,29],"back":[4,7]},{"issue":"26130","date":"2026-11-14","front":[1,7,11,27,29],"back":[2,6]},{"issue":"26129","date":"2026-11-11","front":[2,12,14,17,33],"back":[7,8]},{"issue":"26128","date":"2026-11-09","front":[3,13,20,25,34],"back":[9,12]},{"issue":"26127","date":"2026-11-07","front":[5,6,17,18,27],"back":[3,12]},{"issue":"26126","date":"2026-11-04","front":[5,11,17,25,34],"back":[4,6]},{"issue":"26125","date":"2026-11-02","front":[12,13,23,25,29],"back":[7,10]},{"issue":"26124","date":"2026-10-31","front":[12,14,18,22,27],"back":[1,9]},{"issue":"26123","date":"2026-10-28","front":[13,18,19,20,28],"back":[9,11]},{"issue":"26122","date":"2026-10-26","front":[2,14,21,22,24],"back":[2,12]},{"issue":"26121","date":"2026-10-24","front":[6,8,19,24,25],"back":[1,8]},{"issue":"26120","date":"2026-10-21","front":[1,6,10,15,32],"back":[3,4]},{"issue":"26119","date":"2026-10-19","front":[3,6,20,24,32],"back":[4,7]},{"issue":"26118","date":"2026-10-17","front":[2,9,21,26,32],"back":[6,12]},{"issue":"26117","date":"2026-10-14","front":[4,13,19,29,31],"back":[2,12]},{"issue":"26116","date":"2026-10-12","front":[9,18,22,25,35],"back":[1,10]},{"issue":"26115","date":"2026-10-10","front":[12,20,32,33,35],"back":[6,7]},{"issue":"26114","date":"2026-10-07","front":[8,12,15,29,30],"back":[9,12]},{"issue":"26113","date":"2026-10-05","front":[2,4,6,10,11],"back":[1,10]},{"issue":"26112","date":"2026-09-30","front":[1,3,5,10,22],"back":[3,9]},{"issue":"26111","date":"2026-09-28","front":[10,11,17,26,29],"back":[1,3]},{"issue":"26110","date":"2026-09-26","front":[3,24,25,26,35],"back":[7,9]},{"issue":"26109","date":"2026-09-23","front":[12,14,16,27,34],"back":[4,8]},{"issue":"26108","date":"2026-09-21","front":[1,5,7,21,35],"back":[1,4]},{"issue":"26107","date":"2026-09-19","front":[2,5,7,14,22],"back":[4,10]},{"issue":"26106","date":"2026-09-16","front":[14,17,21,25,28],"back":[4,6]},{"issue":"26105","date":"2026-09-14","front":[10,14,30,33,34],"back":[9,12]},{"issue":"26104","date":"2026-09-12","front":[1,6,14,15,26],"back":[8,9]},{"issue":"26103","date":"2026-09-09","front":[3,16,17,32,35],"back":[2,12]},{"issue":"26102","date":"2026-09-07","front":[1,3,7,27,28],"back":[6,7]},{"issue":"26101","date":"2026-09-05","front":[9,11,18,26,33],"back":[9,11]},{"issue":"26100","date":"2026-09-02","front":[2,6,11,15,31],"back":[7,8]},{"issue":"26099","date":"2026-08-31","front":[2,17,20,29,33],"back":[8,9]},{"issue":"26098","date":"2026-08-29","front":[7,9,18,19,21],"back":[2,9]},{"issue":"26097","date":"2026-08-26","front":[3,10,12,20,25],"back":[1,9]},{"issue":"26096","date":"2026-08-24","front":[8,9,10,11,25],"back":[4,12]},{"issue":"26095","date":"2026-08-22","front":[4,6,8,10,14],"back":[4,5]},{"issue":"26094","date":"2026-08-19","front":[5,14,15,17,33],"back":[1,7]},{"issue":"26093","date":"2026-08-17","front":[8,10,22,26,29],"back":[3,10]},{"issue":"26092","date":"2026-08-15","front":[12,16,19,29,33],"back":[7,9]},{"issue":"26091","date":"2026-08-12","front":[3,4,7,12,32],"back":[1,2]},{"issue":"26090","date":"2026-08-10","front":[9,14,17,19,24],"back":[2,9]},{"issue":"26089","date":"2026-08-08","front":[3,7,12,14,26],"back":[5,11]},{"issue":"26088","date":"2026-08-05","front":[3,9,11,24,27],"back":[5,11]},{"issue":"26087","date":"2026-08-03","front":[5,10,16,24,27],"back":[4,10]},{"issue":"26086","date":"2026-08-01","front":[10,11,18,22,35],"back":[6,12]},{"issue":"26085","date":"2026-07-29","front":[3,4,14,28,31],"back":[5,7]},{"issue":"26084","date":"2026-07-27","front":[13,25,30,32,33],"back":[4,5]},{"issue":"26083","date":"2026-07-25","front":[14,15,16,23,26],"back":[7,9]},{"issue":"26082","date":"2026-07-22","front":[16,26,27,28,34],"back":[2,6]},{"issue":"26081","date":"2026-07-20","front":[8,16,18,24,34],"back":[9,12]},{"issue":"26080","date":"2026-07-18","front":[5,10,15,21,23],"back":[7,8]},{"issue":"26079","date":"2026-07-15","front":[6,8,23,26,27],"back":[5,12]},{"issue":"26078","date":"2026-07-13","front":[2,13,20,25,32],"back":[8,11]},{"issue":"26077","date":"2026-07-11","front":[4,14,19,24,27],"back":[6,7]},{"issue":"26076","date":"2026-07-08","front":[15,20,27,28,35],"back":[2,11]},{"issue":"26075","date":"2026-07-06","front":[1,6,16,18,26],"back":[4,10]},{"issue":"26074","date":"2026-07-04","front":[1,4,10,23,25],"back":[1,12]},{"issue":"26073","date":"2026-07-01","front":[4,10,22,23,33],"back":[2,12]},{"issue":"26072","date":"2026-06-29","front":[1,13,26,29,30],"back":[9,11]},{"issue":"26071","date":"2026-06-27","front":[5,13,22,26,32],"back":[2,3]},{"issue":"26070","date":"2026-06-24","front":[4,5,15,21,32],"back":[2,11]},{"issue":"26069","date":"2026-06-22","front":[12,19,21,24,29],"back":[3,10]},{"issue":"26068","date":"2026-06-20","front":[3,11,12,21,22],"back":[6,10]},{"issue":"26067","date":"2026-06-17","front":[6,16,18,19,28],"back":[7,11]},{"issue":"26066","date":"2026-06-15","front":[10,13,19,21,30],"back":[4,5]},{"issue":"26065","date":"2026-06-13","front":[4,11,12,13,25],"back":[4,8]},{"issue":"26064","date":"2026-06-10","front":[3,13,15,17,21],"back":[2,7]},{"issue":"26063","date":"2026-06-08","front":[3,15,20,29,31],"back":[1,12]},{"issue":"26062","date":"2026-06-06","front":[7,15,20,24,29],"back":[4,10]},{"issue":"26061","date":"2026-06-03","front":[10,12,26,31,35],"back":[2,12]},{"issue":"26060","date":"2026-06-01","front":[22,28,30,31,34],"back":[1,5]},{"issue":"26059","date":"2026-05-30","front":[6,13,17,19,26],"back":[7,8]},{"issue":"26058","date":"2026-05-27","front":[7,12,13,18,34],"back":[1,5]},{"issue":"26057","date":"2026-05-25","front":[23,25,26,27,34],"back":[4,10]},{"issue":"26056","date":"2026-05-23","front":[6,7,18,21,30],"back":[1,5]},{"issue":"26055","date":"2026-05-20","front":[9,10,20,33,35],"back":[4,11]},{"issue":"26054","date":"2026-05-18","front":[2,6,14,22,24],"back":[8,11]},{"issue":"26053","date":"2026-05-16","front":[2,9,14,20,31],"back":[5,9]},{"issue":"26052","date":"2026-05-13","front":[2,3,20,28,33],"back":[2,12]},{"issue":"26051","date":"2026-05-11","front":[13,18,28,32,33],"back":[2,11]},{"issue":"26050","date":"2026-05-09","front":[6,10,14,23,33],"back":[8,10]},{"issue":"26049","date":"2026-05-06","front":[1,6,14,15,17],"back":[2,3]},{"issue":"26048","date":"2026-05-04","front":[11,17,20,23,35],"back":[1,10]},{"issue":"26047","date":"2026-05-02","front":[9,20,21,23,28],"back":[6,11]},{"issue":"26046","date":"2026-04-29","front":[1,13,18,27,33],"back":[4,7]},{"issue":"26045","date":"2026-04-27","front":[1,15,21,26,33],"back":[4,7]},{"issue":"26044","date":"2026-04-25","front":[3,8,22,26,29],"back":[7,10]},{"issue":"26043","date":"2026-04-22","front":[8,12,14,19,22],"back":[11,12]},{"issue":"26042","date":"2026-04-20","front":[2,7,13,19,24],"back":[3,8]},{"issue":"26041","date":"2026-04-18","front":[24,25,27,29,34],"back":[2,6]},{"issue":"26040","date":"2026-04-15","front":[6,12,13,21,34],"back":[8,9]},{"issue":"26039","date":"2026-04-13","front":[9,11,20,26,27],"back":[6,9]},{"issue":"26038","date":"2026-04-11","front":[8,17,21,33,35],"back":[6,7]},{"issue":"26037","date":"2026-04-08","front":[7,12,13,28,32],"back":[6,8]},{"issue":"26036","date":"2026-04-06","front":[4,7,16,26,32],"back":[5,8]},{"issue":"26035","date":"2026-04-04","front":[2,22,30,33,34],"back":[8,12]},{"issue":"26034","date":"2026-04-01","front":[11,12,25,26,27],"back":[8,11]},{"issue":"26033","date":"2026-03-30","front":[3,5,7,9,18],"back":[2,10]},{"issue":"26032","date":"2026-03-28","front":[3,4,19,26,32],"back":[1,12]},{"issue":"26031","date":"2026-03-25","front":[6,8,22,29,34],"back":[5,7]},{"issue":"26030","date":"2026-03-23","front":[2,13,22,28,34],"back":[5,12]},{"issue":"26029","date":"2026-03-21","front":[3,5,17,33,35],"back":[5,7]},{"issue":"26028","date":"2026-03-18","front":[15,27,29,30,34],"back":[1,10]},{"issue":"26027","date":"2026-03-16","front":[9,10,11,12,16],"back":[1,11]},{"issue":"26026","date":"2026-03-14","front":[10,11,22,26,32],"back":[1,8]},{"issue":"26025","date":"2026-03-11","front":[3,15,24,28,29],"back":[3,7]},{"issue":"26024","date":"2026-03-09","front":[2,4,8,10,21],"back":[9,12]},{"issue":"26023","date":"2026-03-07","front":[9,25,26,27,28],"back":[1,8]},{"issue":"26022","date":"2026-03-04","front":[5,9,10,18,26],"back":[5,6]},{"issue":"26021","date":"2026-03-02","front":[5,8,12,14,17],"back":[4,5]},{"issue":"26020","date":"2026-02-28","front":[1,10,21,23,29],"back":[10,12]},{"issue":"26019","date":"2026-02-25","front":[12,13,14,16,31],"back":[4,12]},{"issue":"26018","date":"2026-02-11","front":[9,11,19,30,35],"back":[1,12]},{"issue":"26017","date":"2026-02-09","front":[4,5,10,23,31],"back":[7,12]},{"issue":"26016","date":"2026-02-07","front":[8,9,12,19,24],"back":[1,6]},{"issue":"26015","date":"2026-02-04","front":[1,4,10,13,17],"back":[3,11]},{"issue":"26014","date":"2026-02-02","front":[16,18,23,34,35],"back":[1,6]},{"issue":"26013","date":"2026-01-31","front":[3,5,6,23,26],"back":[1,4]},{"issue":"26012","date":"2026-01-28","front":[1,2,9,22,25],"back":[1,6]},{"issue":"26011","date":"2026-01-26","front":[14,21,23,29,33],"back":[2,10]},{"issue":"26010","date":"2026-01-24","front":[2,3,13,18,26],"back":[2,9]},{"issue":"26009","date":"2026-01-21","front":[5,12,13,14,33],"back":[5,8]},{"issue":"26008","date":"2026-01-19","front":[3,6,17,21,33],"back":[5,11]},{"issue":"26007","date":"2026-01-17","front":[1,3,13,20,26],"back":[3,10]},{"issue":"26006","date":"2026-01-14","front":[5,12,18,23,35],"back":[6,12]},{"issue":"26005","date":"2026-01-12","front":[2,4,16,23,35],"back":[6,11]},{"issue":"26004","date":"2026-01-10","front":[5,18,23,25,32],"back":[5,9]},{"issue":"26003","date":"2026-01-07","front":[2,9,11,15,16],"back":[2,4]},{"issue":"26002","date":"2026-01-05","front":[4,8,15,20,31],"back":[7,8]},{"issue":"26001","date":"2026-01-03","front":[7,9,23,27,32],"back":[2,8]},{"issue":"25150","date":"2025-12-31","front":[13,14,15,28,31],"back":[1,5]},{"issue":"25149","date":"2025-12-29","front":[24,26,30,31,32],"back":[5,12]},{"issue":"25148","date":"2025-12-27","front":[3,4,14,30,32],"back":[8,12]},{"issue":"25147","date":"2025-12-24","front":[6,16,21,25,33],"back":[7,8]},{"issue":"25146","date":"2025-12-22","front":[6,11,13,16,22],"back":[2,3]},{"issue":"25145","date":"2025-12-20","front":[5,7,20,22,25],"back":[4,5]},{"issue":"25144","date":"2025-12-17","front":[2,5,13,15,28],"back":[5,8]},{"issue":"25143","date":"2025-12-15","front":[3,4,18,24,29],"back":[7,12]},{"issue":"25142","date":"2025-12-13","front":[9,10,14,27,29],"back":[2,9]},{"issue":"25141","date":"2025-12-10","front":[4,9,24,28,29],"back":[2,10]},{"issue":"25140","date":"2025-12-08","front":[4,5,13,18,34],"back":[2,8]},{"issue":"25139","date":"2025-12-06","front":[8,18,22,30,35],"back":[1,4]},{"issue":"25138","date":"2025-12-03","front":[1,3,19,21,23],"back":[7,11]},{"issue":"25137","date":"2025-12-01","front":[7,8,9,11,22],"back":[5,11]},{"issue":"25136","date":"2025-11-29","front":[7,11,15,16,23],"back":[9,11]},{"issue":"25135","date":"2025-11-26","front":[2,10,16,28,32],"back":[1,7]},{"issue":"25134","date":"2025-11-24","front":[7,12,18,27,33],"back":[9,10]},{"issue":"25133","date":"2025-11-22","front":[4,11,23,27,35],"back":[7,11]},{"issue":"25132","date":"2025-11-19","front":[1,9,10,12,19],"back":[6,7]},{"issue":"25131","date":"2025-11-17","front":[3,8,25,29,32],"back":[9,12]},{"issue":"25130","date":"2025-11-15","front":[1,13,16,27,29],"back":[2,11]},{"issue":"25129","date":"2025-11-12","front":[3,9,14,28,35],"back":[2,4]},{"issue":"25128","date":"2025-11-10","front":[3,6,26,30,33],"back":[11,12]},{"issue":"25127","date":"2025-11-08","front":[4,5,19,28,29],"back":[5,8]},{"issue":"25126","date":"2025-11-05","front":[1,8,18,27,30],"back":[6,7]},{"issue":"25125","date":"2025-11-03","front":[10,11,13,19,35],"back":[4,11]},{"issue":"25124","date":"2025-11-01","front":[6,9,14,26,27],"back":[8,9]},{"issue":"25123","date":"2025-10-29","front":[8,13,24,25,31],"back":[4,10]},{"issue":"25122","date":"2025-10-27","front":[2,3,6,16,17],"back":[4,5]},{"issue":"25121","date":"2025-10-25","front":[2,3,8,13,21],"back":[7,12]},{"issue":"25120","date":"2025-10-22","front":[11,13,22,26,35],"back":[2,8]},{"issue":"25119","date":"2025-10-20","front":[8,15,27,29,31],"back":[1,7]},{"issue":"25118","date":"2025-10-18","front":[2,8,9,12,21],"back":[4,5]},{"issue":"25117","date":"2025-10-15","front":[5,10,18,21,29],"back":[5,7]},{"issue":"25116","date":"2025-10-13","front":[2,6,16,22,29],"back":[8,12]},{"issue":"25115","date":"2025-10-11","front":[3,12,14,21,35],"back":[1,5]},{"issue":"25114","date":"2025-10-08","front":[3,8,9,12,16],"back":[1,5]},{"issue":"25113","date":"2025-10-06","front":[1,14,18,28,35],"back":[2,3]},{"issue":"25112","date":"2025-09-29","front":[3,4,21,23,24],"back":[9,12]},{"issue":"25111","date":"2025-09-27","front":[2,9,14,21,26],"back":[2,12]},{"issue":"25110","date":"2025-09-24","front":[1,15,22,30,31],"back":[2,8]},{"issue":"25109","date":"2025-09-22","front":[4,8,10,13,26],"back":[9,10]},{"issue":"25108","date":"2025-09-20","front":[14,18,21,24,29],"back":[3,6]},{"issue":"25107","date":"2025-09-17","front":[5,7,8,15,33],"back":[6,10]},{"issue":"25106","date":"2025-09-15","front":[5,6,11,26,29],"back":[5,10]},{"issue":"25105","date":"2025-09-13","front":[15,16,25,28,34],"back":[10,12]},{"issue":"25104","date":"2025-09-10","front":[2,6,9,22,34],"back":[2,8]},{"issue":"25103","date":"2025-09-08","front":[5,8,19,32,34],"back":[4,5]},{"issue":"25102","date":"2025-09-06","front":[9,10,13,26,28],"back":[2,4]},{"issue":"25101","date":"2025-09-03","front":[5,7,19,26,32],"back":[8,9]},{"issue":"25100","date":"2025-09-01","front":[26,28,32,34,35],"back":[2,7]},{"issue":"25099","date":"2025-08-30","front":[6,12,20,26,31],"back":[2,4]},{"issue":"25098","date":"2025-08-27","front":[1,7,9,10,23],"back":[10,12]},{"issue":"25097","date":"2025-08-25","front":[5,24,25,32,34],"back":[1,9]},{"issue":"25096","date":"2025-08-23","front":[2,11,17,22,24],"back":[7,9]},{"issue":"25095","date":"2025-08-20","front":[7,13,14,19,27],"back":[6,10]},{"issue":"25094","date":"2025-08-18","front":[4,9,17,30,33],"back":[5,9]},{"issue":"25093","date":"2025-08-16","front":[1,7,9,16,30],"back":[2,5]},{"issue":"25092","date":"2025-08-13","front":[4,10,17,25,32],"back":[5,7]},{"issue":"25091","date":"2025-08-11","front":[1,19,22,25,27],"back":[3,10]},{"issue":"25090","date":"2025-08-09","front":[6,14,19,22,27],"back":[1,4]},{"issue":"25089","date":"2025-08-06","front":[2,11,12,32,34],"back":[3,10]},{"issue":"25088","date":"2025-08-04","front":[8,9,10,11,35],"back":[5,11]},{"issue":"25087","date":"2025-08-02","front":[5,13,14,16,20],"back":[3,8]},{"issue":"25086","date":"2025-07-30","front":[2,6,23,24,33],"back":[1,10]},{"issue":"25085","date":"2025-07-28","front":[2,5,9,14,33],"back":[4,9]},{"issue":"25084","date":"2025-07-26","front":[9,11,13,18,29],"back":[4,11]},{"issue":"25083","date":"2025-07-23","front":[12,17,18,20,34],"back":[2,5]},{"issue":"25082","date":"2025-07-21","front":[2,3,4,12,26],"back":[1,8]},{"issue":"25081","date":"2025-07-19","front":[1,4,6,15,18],"back":[2,3]},{"issue":"25080","date":"2025-07-16","front":[9,10,18,22,24],"back":[3,12]},{"issue":"25079","date":"2025-07-14","front":[2,14,32,34,35],"back":[5,11]},{"issue":"25078","date":"2025-07-12","front":[7,10,15,21,24],"back":[5,6]},{"issue":"25077","date":"2025-07-09","front":[12,14,16,19,28],"back":[1,4]},{"issue":"25076","date":"2025-07-07","front":[11,18,22,25,29],"back":[4,12]},{"issue":"25075","date":"2025-07-05","front":[8,12,16,19,35],"back":[6,9]},{"issue":"25074","date":"2025-07-02","front":[2,11,15,18,21],"back":[5,10]},{"issue":"25073","date":"2025-06-30","front":[1,4,17,33,34],"back":[3,9]},{"issue":"25072","date":"2025-06-28","front":[4,7,15,24,29],"back":[1,4]},{"issue":"25071","date":"2025-06-25","front":[1,8,25,31,33],"back":[5,11]},{"issue":"25070","date":"2025-06-23","front":[8,9,15,20,22],"back":[4,12]},{"issue":"25069","date":"2025-06-21","front":[4,6,7,33,34],"back":[9,10]},{"issue":"25068","date":"2025-06-18","front":[1,4,17,20,22],"back":[4,10]},{"issue":"25067","date":"2025-06-16","front":[6,10,12,21,22],"back":[1,6]},{"issue":"25066","date":"2025-06-14","front":[15,18,27,28,34],"back":[3,6]},{"issue":"25065","date":"2025-06-11","front":[7,25,32,33,35],"back":[4,9]},{"issue":"25064","date":"2025-06-09","front":[5,10,18,20,34],"back":[1,8]},{"issue":"25063","date":"2025-06-07","front":[5,18,26,29,32],"back":[7,10]},{"issue":"25062","date":"2025-06-04","front":[14,20,27,28,29],"back":[6,10]},{"issue":"25061","date":"2025-06-02","front":[2,11,16,23,28],"back":[5,10]},{"issue":"25060","date":"2025-05-31","front":[12,14,19,33,34],"back":[1,7]},{"issue":"25059","date":"2025-05-28","front":[3,9,10,11,26],"back":[1,2]},{"issue":"25058","date":"2025-05-26","front":[6,11,15,21,23],"back":[1,7]},{"issue":"25057","date":"2025-05-24","front":[9,10,11,12,29],"back":[1,10]},{"issue":"25056","date":"2025-05-21","front":[12,15,28,29,32],"back":[8,11]},{"issue":"25055","date":"2025-05-19","front":[8,10,25,29,30],"back":[1,2]},{"issue":"25054","date":"2025-05-17","front":[3,12,16,21,29],"back":[1,2]},{"issue":"25053","date":"2025-05-14","front":[14,23,29,30,33],"back":[6,12]},{"issue":"25052","date":"2025-05-12","front":[2,4,11,29,30],"back":[2,8]},{"issue":"25051","date":"2025-05-10","front":[2,4,13,29,31],"back":[5,12]},{"issue":"25050","date":"2025-05-07","front":[15,18,20,21,34],"back":[4,10]},{"issue":"25049","date":"2025-05-05","front":[9,20,22,29,34],"back":[3,8]},{"issue":"25048","date":"2025-05-03","front":[2,6,17,23,35],"back":[6,11]},{"issue":"25047","date":"2025-04-30","front":[3,10,11,12,21],"back":[2,3]},{"issue":"25046","date":"2025-04-28","front":[4,10,15,20,34],"back":[4,7]},{"issue":"25045","date":"2025-04-26","front":[8,11,21,23,27],"back":[3,8]},{"issue":"25044","date":"2025-04-23","front":[15,17,21,22,26],"back":[2,8]},{"issue":"25043","date":"2025-04-21","front":[3,16,20,21,27],"back":[9,11]},{"issue":"25042","date":"2025-04-19","front":[6,8,11,18,20],"back":[5,11]},{"issue":"25041","date":"2025-04-16","front":[3,4,21,22,27],"back":[5,11]},{"issue":"25040","date":"2025-04-14","front":[2,8,16,31,32],"back":[4,12]},{"issue":"25039","date":"2025-04-12","front":[3,7,14,15,19],"back":[6,10]},{"issue":"25038","date":"2025-04-09","front":[7,8,20,26,34],"back":[8,9]},{"issue":"25037","date":"2025-04-07","front":[5,20,23,27,31],"back":[4,6]},{"issue":"25036","date":"2025-04-05","front":[4,7,13,27,30],"back":[2,6]},{"issue":"25035","date":"2025-04-02","front":[22,25,28,29,30],"back":[4,8]},{"issue":"25034","date":"2025-03-31","front":[4,15,22,28,33],"back":[6,8]},{"issue":"25033","date":"2025-03-29","front":[1,2,8,10,33],"back":[10,12]},{"issue":"25032","date":"2025-03-26","front":[12,22,25,27,28],"back":[1,2]},{"issue":"25031","date":"2025-03-24","front":[14,18,20,25,35],"back":[1,7]},{"issue":"25030","date":"2025-03-22","front":[3,9,14,24,28],"back":[6,7]},{"issue":"25029","date":"2025-03-19","front":[5,9,26,31,33],"back":[3,10]},{"issue":"25028","date":"2025-03-17","front":[6,8,20,25,29],"back":[3,7]},{"issue":"25027","date":"2025-03-15","front":[3,6,11,13,20],"back":[1,11]},{"issue":"25026","date":"2025-03-12","front":[2,3,7,17,30],"back":[1,9]},{"issue":"25025","date":"2025-03-10","front":[3,6,8,10,25],"back":[3,7]},{"issue":"25024","date":"2025-03-08","front":[6,12,13,16,23],"back":[5,8]},{"issue":"25023","date":"2025-03-05","front":[10,20,22,24,25],"back":[9,12]},{"issue":"25022","date":"2025-03-03","front":[1,11,13,27,29],"back":[4,10]},{"issue":"25021","date":"2025-03-01","front":[10,18,25,30,35],"back":[3,12]},{"issue":"25020","date":"2025-02-26","front":[1,9,12,22,29],"back":[5,9]},{"issue":"25019","date":"2025-02-24","front":[7,8,11,18,23],"back":[3,11]},{"issue":"25018","date":"2025-02-22","front":[1,7,9,20,28],"back":[1,4]},{"issue":"25017","date":"2025-02-19","front":[10,12,26,28,31],"back":[3,10]},{"issue":"25016","date":"2025-02-17","front":[5,7,12,20,29],"back":[8,12]},{"issue":"25015","date":"2025-02-15","front":[7,10,24,31,35],"back":[1,8]},{"issue":"25014","date":"2025-02-12","front":[5,19,22,29,35],"back":[2,10]},{"issue":"25013","date":"2025-02-10","front":[14,16,18,20,35],"back":[2,5]},{"issue":"25012","date":"2025-02-08","front":[2,18,19,21,25],"back":[2,11]},{"issue":"25011","date":"2025-01-25","front":[3,6,7,11,27],"back":[2,8]},{"issue":"25010","date":"2025-01-22","front":[5,21,28,30,32],"back":[7,12]},{"issue":"25009","date":"2025-01-20","front":[3,19,21,30,32],"back":[6,9]},{"issue":"25008","date":"2025-01-18","front":[1,5,7,13,35],"back":[5,12]},{"issue":"25007","date":"2025-01-15","front":[15,22,23,25,31],"back":[1,9]},{"issue":"25006","date":"2025-01-13","front":[3,4,13,19,35],"back":[3,10]},{"issue":"25005","date":"2025-01-11","front":[5,6,8,31,32],"back":[9,11]},{"issue":"25004","date":"2025-01-08","front":[2,5,9,13,33],"back":[1,7]},{"issue":"25003","date":"2025-01-06","front":[10,25,30,32,34],"back":[4,10]},{"issue":"25002","date":"2025-01-04","front":[19,21,22,28,32],"back":[6,9]},{"issue":"25001","date":"2025-01-01","front":[5,8,16,17,27],"back":[4,7]},{"issue":"24152","date":"2024-12-30","front":[1,2,7,8,31],"back":[2,10]},{"issue":"24151","date":"2024-12-28","front":[5,12,17,19,35],"back":[10,11]},{"issue":"24150","date":"2024-12-25","front":[4,11,23,25,34],"back":[5,7]},{"issue":"24149","date":"2024-12-23","front":[2,5,16,18,22],"back":[7,9]},{"issue":"24148","date":"2024-12-21","front":[6,9,20,32,35],"back":[8,11]},{"issue":"24147","date":"2024-12-18","front":[12,18,21,22,31],"back":[1,7]},{"issue":"24146","date":"2024-12-16","front":[5,20,21,22,32],"back":[3,4]},{"issue":"24145","date":"2024-12-14","front":[1,6,9,22,24],"back":[1,3]},{"issue":"24144","date":"2024-12-11","front":[6,7,8,21,30],"back":[1,5]},{"issue":"24143","date":"2024-12-09","front":[16,20,22,24,31],"back":[4,5]},{"issue":"24142","date":"2024-12-07","front":[8,21,24,33,34],"back":[3,10]},{"issue":"24141","date":"2024-12-04","front":[2,6,7,16,20],"back":[2,11]},{"issue":"24140","date":"2024-12-02","front":[3,6,15,23,31],"back":[1,12]},{"issue":"24139","date":"2024-11-30","front":[5,12,20,23,24],"back":[5,7]},{"issue":"24138","date":"2024-11-27","front":[5,17,20,28,34],"back":[4,9]},{"issue":"24137","date":"2024-11-25","front":[8,15,16,17,21],"back":[2,5]},{"issue":"24136","date":"2024-11-23","front":[1,17,20,29,34],"back":[7,8]},{"issue":"24135","date":"2024-11-20","front":[6,8,22,24,30],"back":[3,8]},{"issue":"24134","date":"2024-11-18","front":[1,4,7,13,33],"back":[5,6]},{"issue":"24133","date":"2024-11-16","front":[8,10,14,22,29],"back":[4,6]},{"issue":"24132","date":"2024-11-13","front":[5,6,10,16,31],"back":[6,9]},{"issue":"24131","date":"2024-11-11","front":[2,3,4,21,26],"back":[2,3]},{"issue":"24130","date":"2024-11-09","front":[11,21,25,31,32],"back":[4,10]},{"issue":"24129","date":"2024-11-06","front":[7,19,30,31,34],"back":[5,7]},{"issue":"24128","date":"2024-11-04","front":[3,7,10,29,31],"back":[1,3]},{"issue":"24127","date":"2024-11-02","front":[2,3,10,16,28],"back":[7,10]},{"issue":"24126","date":"2024-10-30","front":[2,10,17,28,34],"back":[7,8]},{"issue":"24125","date":"2024-10-28","front":[10,14,19,24,26],"back":[1,10]},{"issue":"24124","date":"2024-10-26","front":[2,3,7,10,25],"back":[1,11]},{"issue":"24123","date":"2024-10-23","front":[3,9,16,30,31],"back":[8,9]},{"issue":"24122","date":"2024-10-21","front":[5,6,9,15,17],"back":[3,10]},{"issue":"24121","date":"2024-10-19","front":[7,15,18,24,33],"back":[4,5]},{"issue":"24120","date":"2024-10-16","front":[4,12,17,23,27],"back":[2,8]},{"issue":"24119","date":"2024-10-14","front":[6,12,28,30,33],"back":[2,7]},{"issue":"24118","date":"2024-10-12","front":[1,3,9,16,19],"back":[5,11]},{"issue":"24117","date":"2024-10-09","front":[2,10,22,26,28],"back":[2,4]},{"issue":"24116","date":"2024-10-07","front":[1,3,6,16,25],"back":[1,11]},{"issue":"24115","date":"2024-10-05","front":[3,4,12,19,24],"back":[8,12]},{"issue":"24114","date":"2024-09-30","front":[12,27,30,34,35],"back":[5,11]},{"issue":"24113","date":"2024-09-28","front":[16,18,25,26,33],"back":[4,8]},{"issue":"24112","date":"2024-09-25","front":[5,15,24,31,34],"back":[3,10]},{"issue":"24111","date":"2024-09-23","front":[3,9,19,27,30],"back":[7,11]},{"issue":"24110","date":"2024-09-21","front":[1,7,8,18,28],"back":[4,12]},{"issue":"24109","date":"2024-09-18","front":[12,23,26,27,28],"back":[3,11]},{"issue":"24108","date":"2024-09-16","front":[16,17,21,31,34],"back":[3,8]},{"issue":"24107","date":"2024-09-14","front":[6,14,16,18,34],"back":[3,10]},{"issue":"24106","date":"2024-09-11","front":[5,11,19,22,29],"back":[2,12]},{"issue":"24105","date":"2024-09-09","front":[14,20,21,28,32],"back":[9,11]},{"issue":"24104","date":"2024-09-07","front":[1,4,9,13,17],"back":[6,9]},{"issue":"24103","date":"2024-09-04","front":[19,21,29,32,33],"back":[6,8]},{"issue":"24102","date":"2024-09-02","front":[1,5,9,14,20],"back":[5,11]},{"issue":"24101","date":"2024-08-31","front":[16,19,22,27,35],"back":[6,10]},{"issue":"24100","date":"2024-08-28","front":[2,12,19,22,32],"back":[5,11]},{"issue":"24099","date":"2024-08-26","front":[4,10,24,31,35],"back":[5,8]},{"issue":"24098","date":"2024-08-24","front":[3,10,15,19,29],"back":[9,10]},{"issue":"24097","date":"2024-08-21","front":[7,11,12,14,19],"back":[2,8]},{"issue":"24096","date":"2024-08-19","front":[2,3,23,27,31],"back":[1,10]},{"issue":"24095","date":"2024-08-17","front":[1,7,19,26,27],"back":[3,5]},{"issue":"24094","date":"2024-08-14","front":[12,13,24,29,31],"back":[2,8]},{"issue":"24093","date":"2024-08-12","front":[16,24,26,28,29],"back":[8,12]},{"issue":"24092","date":"2024-08-10","front":[2,4,25,26,31],"back":[1,6]},{"issue":"24091","date":"2024-08-07","front":[1,8,11,17,21],"back":[1,2]},{"issue":"24090","date":"2024-08-05","front":[2,3,6,28,33],"back":[7,11]},{"issue":"24089","date":"2024-08-03","front":[5,6,29,30,34],"back":[7,8]},{"issue":"24088","date":"2024-07-31","front":[1,2,23,28,32],"back":[3,5]},{"issue":"24087","date":"2024-07-29","front":[7,10,20,28,34],"back":[5,10]},{"issue":"24086","date":"2024-07-27","front":[11,12,14,22,28],"back":[7,11]},{"issue":"24085","date":"2024-07-24","front":[2,9,16,29,35],"back":[1,6]},{"issue":"24084","date":"2024-07-22","front":[4,11,16,17,23],"back":[5,10]},{"issue":"24083","date":"2024-07-20","front":[9,11,12,13,30],"back":[7,9]},{"issue":"24082","date":"2024-07-17","front":[8,21,23,24,26],"back":[4,5]},{"issue":"24081","date":"2024-07-15","front":[14,15,25,27,34],"back":[1,10]},{"issue":"24080","date":"2024-07-13","front":[3,5,24,27,28],"back":[9,11]},{"issue":"24079","date":"2024-07-10","front":[3,8,17,18,23],"back":[6,11]},{"issue":"24078","date":"2024-07-08","front":[5,7,10,14,15],"back":[4,7]},{"issue":"24077","date":"2024-07-06","front":[1,3,25,26,29],"back":[6,12]},{"issue":"24076","date":"2024-07-03","front":[1,6,22,27,35],"back":[7,12]},{"issue":"24075","date":"2024-07-01","front":[8,17,26,28,32],"back":[1,10]},{"issue":"24074","date":"2024-06-29","front":[2,10,11,21,27],"back":[9,11]},{"issue":"24073","date":"2024-06-26","front":[7,9,12,21,23],"back":[5,9]},{"issue":"24072","date":"2024-06-24","front":[4,17,21,23,32],"back":[1,6]},{"issue":"24071","date":"2024-06-22","front":[6,10,15,34,35],"back":[2,10]},{"issue":"24070","date":"2024-06-19","front":[4,20,21,32,34],"back":[2,9]},{"issue":"24069","date":"2024-06-17","front":[7,9,16,20,24],"back":[3,7]},{"issue":"24068","date":"2024-06-15","front":[15,20,31,32,33],"back":[5,10]},{"issue":"24067","date":"2024-06-12","front":[3,11,14,20,22],"back":[6,9]},{"issue":"24066","date":"2024-06-10","front":[13,19,20,24,25],"back":[6,7]},{"issue":"24065","date":"2024-06-08","front":[5,10,18,26,27],"back":[3,6]},{"issue":"24064","date":"2024-06-05","front":[5,12,21,32,33],"back":[8,9]},{"issue":"24063","date":"2024-06-03","front":[7,12,16,33,34],"back":[1,3]},{"issue":"24062","date":"2024-06-01","front":[5,14,15,16,33],"back":[3,5]},{"issue":"24061","date":"2024-05-29","front":[1,12,19,31,33],"back":[5,8]},{"issue":"24060","date":"2024-05-27","front":[3,21,25,28,30],"back":[1,12]},{"issue":"24059","date":"2024-05-25","front":[17,18,20,25,31],"back":[3,12]},{"issue":"24058","date":"2024-05-22","front":[6,10,13,20,32],"back":[1,2]},{"issue":"24057","date":"2024-05-20","front":[9,25,30,33,34],"back":[3,9]},{"issue":"24056","date":"2024-05-18","front":[16,17,18,27,35],"back":[6,12]},{"issue":"24055","date":"2024-05-15","front":[7,17,22,30,34],"back":[5,7]},{"issue":"24054","date":"2024-05-13","front":[5,6,9,11,22],"back":[1,3]},{"issue":"24053","date":"2024-05-11","front":[1,7,19,20,35],"back":[3,9]},{"issue":"24052","date":"2024-05-08","front":[2,3,13,22,34],"back":[4,8]},{"issue":"24051","date":"2024-05-06","front":[5,21,22,23,29],"back":[1,2]},{"issue":"24050","date":"2024-05-04","front":[3,4,14,18,26],"back":[7,9]},{"issue":"24049","date":"2024-05-01","front":[4,6,9,10,22],"back":[1,8]},{"issue":"24048","date":"2024-04-29","front":[12,18,21,26,28],"back":[8,9]}],"ssq":[{"issue":"2026146","date":"2026-12-20","red":[2,11,13,15,25,31],"blue":14},{"issue":"2026145","date":"2026-12-17","red":[4,9,10,14,22,32],"blue":10},{"issue":"2026144","date":"2026-12-15","red":[10,13,27,30,31,32],"blue":8},{"issue":"2026143","date":"2026-12-13","red":[7,15,17,21,27,30],"blue":14},{"issue":"2026142","date":"2026-12-10","red":[1,3,5,15,21,22],"blue":8},{"issue":"2026141","date":"2026-12-08","red":[10,15,20,28,32,33],"blue":1},{"issue":"2026140","date":"2026-12-06","red":[1,6,7,10,12,18],"blue":2},{"issue":"2026139","date":"2026-12-03","red":[2,8,15,16,23,32],"blue":3},{"issue":"2026138","date":"2026-12-01","red":[2,14,19,21,24,27],"blue":10},{"issue":"2026137","date":"2026-11-29","red":[2,7,9,12,18,29],"blue":12},{"issue":"2026136","date":"2026-11-26","red":[9,11,22,27,30,33],"blue":5},{"issue":"2026135","date":"2026-11-24","red":[2,10,16,22,26,30],"blue":8},{"issue":"2026134","date":"2026-11-22","red":[4,5,10,17,21,32],"blue":8},{"issue":"2026133","date":"2026-11-19","red":[7,10,11,14,21,26],"blue":13},{"issue":"2026132","date":"2026-11-17","red":[5,9,13,17,18,21],"blue":11},{"issue":"2026131","date":"2026-11-15","red":[1,10,19,26,31,33],"blue":15},{"issue":"2026130","date":"2026-11-12","red":[1,2,6,16,20,28],"blue":2},{"issue":"2026129","date":"2026-11-10","red":[3,9,16,20,25,30],"blue":5},{"issue":"2026128","date":"2026-11-08","red":[5,6,10,25,27,30],"blue":11},{"issue":"2026127","date":"2026-11-05","red":[13,14,19,25,29,32],"blue":12},{"issue":"2026126","date":"2026-11-03","red":[9,10,13,22,29,32],"blue":12},{"issue":"2026125","date":"2026-11-01","red":[4,6,10,15,26,27],"blue":11},{"issue":"2026124","date":"2026-10-29","red":[3,11,17,22,23,29],"blue":9},{"issue":"2026123","date":"2026-10-27","red":[4,5,20,21,26,30],"blue":12},{"issue":"2026122","date":"2026-10-25","red":[1,2,4,17,19,30],"blue":9},{"issue":"2026121","date":"2026-10-22","red":[2,7,20,24,26,30],"blue":2},{"issue":"2026120","date":"2026-10-20","red":[13,14,16,18,20,31],"blue":3},{"issue":"2026119","date":"2026-10-18","red":[12,22,23,25,27,30],"blue":4},{"issue":"2026118","date":"2026-10-15","red":[5,21,22,23,28,31],"blue":14},{"issue":"2026117","date":"2026-10-13","red":[4,11,14,22,26,27],"blue":4},{"issue":"2026116","date":"2026-10-11","red":[10,19,24,27,28,33],"blue":12},{"issue":"2026115","date":"2026-10-08","red":[4,13,14,18,22,24],"blue":3},{"issue":"2026114","date":"2026-10-06","red":[7,18,23,24,29,31],"blue":10},{"issue":"2026113","date":"2026-09-29","red":[3,4,20,24,29,30],"blue":11},{"issue":"2026112","date":"2026-09-27","red":[1,4,11,12,17,29],"blue":11},{"issue":"2026111","date":"2026-09-24","red":[6,7,14,22,31,32],"blue":5},{"issue":"2026110","date":"2026-09-22","red":[2,5,16,19,26,32],"blue":14},{"issue":"2026109","date":"2026-09-20","red":[9,12,15,26,30,33],"blue":6},{"issue":"2026108","date":"2026-09-17","red":[6,11,13,14,20,28],"blue":16},{"issue":"2026107","date":"2026-09-15","red":[1,5,9,17,24,33],"blue":4},{"issue":"2026106","date":"2026-09-13","red":[6,11,13,14,22,30],"blue":14},{"issue":"2026105","date":"2026-09-10","red":[2,4,13,14,15,30],"blue":8},{"issue":"2026104","date":"2026-09-08","red":[11,12,13,19,20,31],"blue":3},{"issue":"2026103","date":"2026-09-06","red":[4,11,20,27,28,30],"blue":15},{"issue":"2026102","date":"2026-09-03","red":[3,4,10,13,16,25],"blue":9},{"issue":"2026101","date":"2026-09-01","red":[5,6,8,9,24,25],"blue":12},{"issue":"2026100","date":"2026-08-30","red":[3,4,9,13,22,31],"blue":4},{"issue":"2026099","date":"2026-08-27","red":[1,12,14,18,30,31],"blue":2},{"issue":"2026098","date":"2026-08-25","red":[8,16,18,22,25,26],"blue":7},{"issue":"2026097","date":"2026-08-23","red":[5,16,24,26,29,30],"blue":2},{"issue":"2026096","date":"2026-08-20","red":[1,4,16,22,26,31],"blue":4},{"issue":"2026095","date":"2026-08-18","red":[4,6,14,21,22,33],"blue":16},{"issue":"2026094","date":"2026-08-16","red":[6,13,15,17,24,25],"blue":1},{"issue":"2026093","date":"2026-08-13","red":[5,8,15,20,21,24],"blue":9},{"issue":"2026092","date":"2026-08-11","red":[9,11,12,25,30,33],"blue":11},{"issue":"2026091","date":"2026-08-09","red":[2,13,14,16,20,24],"blue":5},{"issue":"2026090","date":"2026-08-06","red":[2,4,15,23,25,27],"blue":3},{"issue":"2026089","date":"2026-08-04","red":[5,18,23,24,27,33],"blue":3},{"issue":"2026088","date":"2026-08-02","red":[6,7,11,18,22,33],"blue":5},{"issue":"2026087","date":"2026-07-30","red":[4,6,10,18,23,31],"blue":11},{"issue":"2026086","date":"2026-07-28","red":[2,5,14,25,30,32],"blue":5},{"issue":"2026085","date":"2026-07-26","red":[6,9,13,17,24,28],"blue":15},{"issue":"2026084","date":"2026-07-23","red":[1,5,6,10,12,16],"blue":5},{"issue":"2026083","date":"2026-07-21","red":[7,14,15,23,28,33],"blue":3},{"issue":"2026082","date":"2026-07-19","red":[5,7,10,14,21,28],"blue":4},{"issue":"2026081","date":"2026-07-16","red":[6,10,12,15,24,27],"blue":12},{"issue":"2026080","date":"2026-07-14","red":[4,5,11,19,27,32],"blue":1},{"issue":"2026079","date":"2026-07-12","red":[1,11,17,22,24,29],"blue":4},{"issue":"2026078","date":"2026-07-09","red":[7,11,14,16,27,28],"blue":6},{"issue":"2026077","date":"2026-07-07","red":[1,4,5,14,18,25],"blue":4},{"issue":"2026076","date":"2026-07-05","red":[1,3,19,20,24,25],"blue":7},{"issue":"2026075","date":"2026-07-02","red":[8,12,18,21,24,30],"blue":1},{"issue":"2026074","date":"2026-06-30","red":[2,23,24,26,28,32],"blue":4},{"issue":"2026073","date":"2026-06-28","red":[9,10,13,16,19,21],"blue":8},{"issue":"2026072","date":"2026-06-25","red":[7,8,12,15,17,21],"blue":1},{"issue":"2026071","date":"2026-06-23","red":[3,8,19,25,31,33],"blue":5},{"issue":"2026070","date":"2026-06-21","red":[3,6,8,14,26,27],"blue":8},{"issue":"2026069","date":"2026-06-18","red":[12,14,16,17,18,32],"blue":8},{"issue":"2026068","date":"2026-06-16","red":[3,5,16,18,29,32],"blue":4},{"issue":"2026067","date":"2026-06-14","red":[4,19,27,29,30,32],"blue":13},{"issue":"2026066","date":"2026-06-11","red":[5,11,21,23,24,29],"blue":16},{"issue":"2026065","date":"2026-06-09","red":[7,8,16,24,30,32],"blue":2},{"issue":"2026064","date":"2026-06-07","red":[1,9,15,18,29,33],"blue":15},{"issue":"2026063","date":"2026-06-04","red":[2,8,25,28,30,31],"blue":2},{"issue":"2026062","date":"2026-06-02","red":[2,4,7,14,28,29],"blue":9},{"issue":"2026061","date":"2026-05-31","red":[1,4,5,15,23,28],"blue":7},{"issue":"2026060","date":"2026-05-28","red":[7,9,10,16,22,27],"blue":11},{"issue":"2026059","date":"2026-05-26","red":[8,16,26,28,29,30],"blue":15},{"issue":"2026058","date":"2026-05-24","red":[1,4,7,21,29,30],"blue":1},{"issue":"2026057","date":"2026-05-21","red":[1,10,22,24,28,30],"blue":7},{"issue":"2026056","date":"2026-05-19","red":[10,19,21,22,31,33],"blue":5},{"issue":"2026055","date":"2026-05-17","red":[4,11,24,25,32,33],"blue":13},{"issue":"2026054","date":"2026-05-14","red":[13,20,25,29,30,33],"blue":2},{"issue":"2026053","date":"2026-05-12","red":[1,2,3,8,13,14],"blue":2},{"issue":"2026052","date":"2026-05-10","red":[1,3,11,22,26,31],"blue":11},{"issue":"2026051","date":"2026-05-07","red":[9,14,15,16,29,30],"blue":10},{"issue":"2026050","date":"2026-05-05","red":[6,9,25,27,28,30],"blue":3},{"issue":"2026049","date":"2026-05-03","red":[3,4,14,15,18,20],"blue":2},{"issue":"2026048","date":"2026-04-30","red":[9,15,18,24,28,33],"blue":1},{"issue":"2026047","date":"2026-04-28","red":[7,16,21,24,27,30],"blue":7},{"issue":"2026046","date":"2026-04-26","red":[2,9,10,24,31,33],"blue":16},{"issue":"2026045","date":"2026-04-23","red":[4,11,15,17,24,30],"blue":15},{"issue":"2026044","date":"2026-04-21","red":[2,14,17,18,22,30],"blue":1},{"issue":"2026043","date":"2026-04-19","red":[6,9,14,16,25,32],"blue":16},{"issue":"2026042","date":"2026-04-16","red":[2,7,12,19,24,31],"blue":10},{"issue":"2026041","date":"2026-04-14","red":[2,8,10,17,19,24],"blue":13},{"issue":"2026040","date":"2026-04-12","red":[3,4,14,22,23,33],"blue":4},{"issue":"2026039","date":"2026-04-09","red":[8,17,18,21,25,30],"blue":5},{"issue":"2026038","date":"2026-04-07","red":[1,2,13,23,25,27],"blue":5},{"issue":"2026037","date":"2026-04-05","red":[11,22,27,29,31,33],"blue":12},{"issue":"2026036","date":"2026-04-02","red":[6,10,12,15,22,28],"blue":8},{"issue":"2026035","date":"2026-03-31","red":[2,6,12,24,25,32],"blue":2},{"issue":"2026034","date":"2026-03-29","red":[1,3,7,13,22,23],"blue":7},{"issue":"2026033","date":"2026-03-26","red":[3,6,13,21,28,29],"blue":6},{"issue":"2026032","date":"2026-03-24","red":[1,3,11,18,31,33],"blue":2},{"issue":"2026031","date":"2026-03-22","red":[3,10,12,13,18,33],"blue":8},{"issue":"2026030","date":"2026-03-19","red":[10,11,14,19,22,24],"blue":4},{"issue":"2026029","date":"2026-03-17","red":[6,19,22,23,28,31],"blue":5},{"issue":"2026028","date":"2026-03-15","red":[2,6,9,17,25,28],"blue":15},{"issue":"2026027","date":"2026-03-12","red":[2,13,17,18,25,26],"blue":13},{"issue":"2026026","date":"2026-03-10","red":[2,9,16,22,25,29],"blue":3},{"issue":"2026025","date":"2026-03-08","red":[2,3,15,20,23,24],"blue":10},{"issue":"2026024","date":"2026-03-05","red":[1,2,13,21,23,29],"blue":14},{"issue":"2026023","date":"2026-03-03","red":[1,3,8,10,23,29],"blue":6},{"issue":"2026022","date":"2026-03-01","red":[15,18,23,25,28,32],"blue":11},{"issue":"2026021","date":"2026-02-26","red":[3,13,25,26,30,31],"blue":4},{"issue":"2026020","date":"2026-02-24","red":[1,13,14,21,24,30],"blue":2},{"issue":"2026019","date":"2026-02-12","red":[7,8,16,17,18,30],"blue":1},{"issue":"2026018","date":"2026-02-10","red":[11,15,17,22,25,30],"blue":7},{"issue":"2026017","date":"2026-02-08","red":[1,3,5,18,29,32],"blue":4},{"issue":"2026016","date":"2026-02-05","red":[4,5,9,10,27,30],"blue":13},{"issue":"2026015","date":"2026-02-03","red":[7,10,13,22,27,31],"blue":12},{"issue":"2026014","date":"2026-02-01","red":[7,13,19,22,26,32],"blue":1},{"issue":"2026013","date":"2026-01-29","red":[4,9,12,13,16,20],"blue":1},{"issue":"2026012","date":"2026-01-27","red":[3,5,7,16,20,24],"blue":8},{"issue":"2026011","date":"2026-01-25","red":[2,3,4,20,31,32],"blue":4},{"issue":"2026010","date":"2026-01-22","red":[4,9,10,15,19,26],"blue":12},{"issue":"2026009","date":"2026-01-20","red":[3,6,13,19,23,25],"blue":10},{"issue":"2026008","date":"2026-01-18","red":[6,9,16,27,31,33],"blue":10},{"issue":"2026007","date":"2026-01-15","red":[9,13,19,27,29,30],"blue":1},{"issue":"2026006","date":"2026-01-13","red":[2,6,22,23,24,28],"blue":15},{"issue":"2026005","date":"2026-01-11","red":[1,20,22,27,30,33],"blue":10},{"issue":"2026004","date":"2026-01-08","red":[3,7,8,9,18,32],"blue":10},{"issue":"2026003","date":"2026-01-06","red":[5,6,9,21,28,30],"blue":16},{"issue":"2026002","date":"2026-01-04","red":[1,5,7,18,30,32],"blue":2},{"issue":"2026001","date":"2026-01-01","red":[2,6,11,12,13,33],"blue":15},{"issue":"2025151","date":"2025-12-30","red":[8,9,14,22,28,30],"blue":4},{"issue":"2025150","date":"2025-12-28","red":[6,13,17,19,24,31],"blue":8},{"issue":"2025149","date":"2025-12-25","red":[1,2,4,6,22,30],"blue":10},{"issue":"2025148","date":"2025-12-23","red":[3,4,9,10,15,22],"blue":16},{"issue":"2025147","date":"2025-12-21","red":[1,3,5,8,22,33],"blue":8},{"issue":"2025146","date":"2025-12-18","red":[5,7,12,24,26,28],"blue":2},{"issue":"2025145","date":"2025-12-16","red":[11,12,15,18,25,32],"blue":14},{"issue":"2025144","date":"2025-12-14","red":[1,8,15,20,26,33],"blue":13},{"issue":"2025143","date":"2025-12-11","red":[2,9,12,13,15,24],"blue":3},{"issue":"2025142","date":"2025-12-09","red":[2,13,15,23,27,31],"blue":16},{"issue":"2025141","date":"2025-12-07","red":[2,4,5,10,12,13],"blue":6},{"issue":"2025140","date":"2025-12-04","red":[1,3,4,12,18,24],"blue":5},{"issue":"2025139","date":"2025-12-02","red":[2,5,17,22,30,33],"blue":6},{"issue":"2025138","date":"2025-11-30","red":[10,13,14,23,24,27],"blue":15},{"issue":"2025137","date":"2025-11-27","red":[2,8,11,23,27,29],"blue":5},{"issue":"2025136","date":"2025-11-25","red":[8,10,14,23,28,32],"blue":12},{"issue":"2025135","date":"2025-11-23","red":[1,2,5,9,25,32],"blue":10},{"issue":"2025134","date":"2025-11-20","red":[3,5,9,13,26,29],"blue":12},{"issue":"2025133","date":"2025-11-18","red":[5,14,17,19,20,33],"blue":7},{"issue":"2025132","date":"2025-11-16","red":[4,8,10,21,23,32],"blue":11},{"issue":"2025131","date":"2025-11-13","red":[3,13,14,18,24,31],"blue":3},{"issue":"2025130","date":"2025-11-11","red":[1,5,8,14,19,23],"blue":6},{"issue":"2025129","date":"2025-11-09","red":[3,4,7,13,20,30],"blue":3},{"issue":"2025128","date":"2025-11-06","red":[2,10,18,19,24,27],"blue":1},{"issue":"2025127","date":"2025-11-04","red":[3,9,15,17,19,28],"blue":3},{"issue":"2025126","date":"2025-11-02","red":[2,12,13,16,19,25],"blue":10},{"issue":"2025125","date":"2025-10-30","red":[3,9,12,13,26,32],"blue":9},{"issue":"2025124","date":"2025-10-28","red":[1,2,18,19,21,33],"blue":13},{"issue":"2025123","date":"2025-10-26","red":[7,9,23,24,25,26],"blue":10},{"issue":"2025122","date":"2025-10-23","red":[16,18,19,20,25,31],"blue":13},{"issue":"2025121","date":"2025-10-21","red":[6,8,10,25,29,30],"blue":8},{"issue":"2025120","date":"2025-10-19","red":[1,2,4,7,13,32],"blue":7},{"issue":"2025119","date":"2025-10-16","red":[6,9,23,26,28,32],"blue":11},{"issue":"2025118","date":"2025-10-14","red":[1,10,11,16,24,26],"blue":3},{"issue":"2025117","date":"2025-10-12","red":[6,8,17,20,25,33],"blue":10},{"issue":"2025116","date":"2025-10-09","red":[2,4,8,24,28,31],"blue":9},{"issue":"2025115","date":"2025-10-07","red":[2,3,8,19,24,30],"blue":2},{"issue":"2025114","date":"2025-10-05","red":[1,20,21,25,26,27],"blue":10},{"issue":"2025113","date":"2025-09-30","red":[8,10,13,15,24,31],"blue":16},{"issue":"2025112","date":"2025-09-28","red":[3,9,11,13,20,32],"blue":2},{"issue":"2025111","date":"2025-09-25","red":[9,14,18,28,31,33],"blue":12},{"issue":"2025110","date":"2025-09-23","red":[1,5,11,14,16,19],"blue":8},{"issue":"2025109","date":"2025-09-21","red":[5,6,9,17,18,31],"blue":3},{"issue":"2025108","date":"2025-09-18","red":[1,9,14,17,22,33],"blue":7},{"issue":"2025107","date":"2025-09-16","red":[2,3,10,15,25,33],"blue":13},{"issue":"2025106","date":"2025-09-14","red":[4,5,17,22,26,30],"blue":4},{"issue":"2025105","date":"2025-09-11","red":[4,7,18,24,26,28],"blue":8},{"issue":"2025104","date":"2025-09-09","red":[2,5,15,16,24,32],"blue":16},{"issue":"2025103","date":"2025-09-07","red":[13,16,21,25,28,31],"blue":16},{"issue":"2025102","date":"2025-09-04","red":[4,9,16,17,18,31],"blue":7},{"issue":"2025101","date":"2025-09-02","red":[5,8,9,10,16,21],"blue":5},{"issue":"2025100","date":"2025-08-31","red":[12,16,17,25,30,31],"blue":16},{"issue":"2025099","date":"2025-08-28","red":[9,11,15,17,22,26],"blue":14},{"issue":"2025098","date":"2025-08-26","red":[5,8,13,17,18,29],"blue":2},{"issue":"2025097","date":"2025-08-24","red":[3,5,16,23,26,31],"blue":14},{"issue":"2025096","date":"2025-08-21","red":[7,9,11,12,16,29],"blue":15},{"issue":"2025095","date":"2025-08-19","red":[15,16,22,23,26,32],"blue":4},{"issue":"2025094","date":"2025-08-17","red":[11,13,17,19,23,29],"blue":16},{"issue":"2025093","date":"2025-08-14","red":[9,11,12,24,25,26],"blue":10},{"issue":"2025092","date":"2025-08-12","red":[2,11,14,17,23,24],"blue":12},{"issue":"2025091","date":"2025-08-10","red":[3,4,17,19,25,27],"blue":14},{"issue":"2025090","date":"2025-08-07","red":[6,11,12,21,27,28],"blue":15},{"issue":"2025089","date":"2025-08-05","red":[4,6,8,18,31,33],"blue":5},{"issue":"2025088","date":"2025-08-03","red":[1,3,13,18,21,25],"blue":6},{"issue":"2025087","date":"2025-07-31","red":[2,6,14,15,24,26],"blue":8},{"issue":"2025086","date":"2025-07-29","red":[2,6,8,10,17,24],"blue":6},{"issue":"2025085","date":"2025-07-27","red":[11,14,15,18,21,24],"blue":13},{"issue":"2025084","date":"2025-07-24","red":[6,8,10,14,24,33],"blue":15},{"issue":"2025083","date":"2025-07-22","red":[10,15,16,17,27,29],"blue":12},{"issue":"2025082","date":"2025-07-20","red":[4,6,9,14,32,33],"blue":11},{"issue":"2025081","date":"2025-07-17","red":[3,6,18,20,23,28],"blue":5},{"issue":"2025080","date":"2025-07-15","red":[3,7,8,10,16,19],"blue":5},{"issue":"2025079","date":"2025-07-13","red":[8,11,14,15,30,32],"blue":5},{"issue":"2025078","date":"2025-07-10","red":[6,15,17,30,32,33],"blue":14},{"issue":"2025077","date":"2025-07-08","red":[4,7,8,15,20,21],"blue":15},{"issue":"2025076","date":"2025-07-06","red":[2,6,9,12,14,30],"blue":8},{"issue":"2025075","date":"2025-07-03","red":[10,12,14,19,20,21],"blue":15},{"issue":"2025074","date":"2025-07-01","red":[3,4,12,20,32,33],"blue":13},{"issue":"2025073","date":"2025-06-29","red":[2,7,10,27,30,33],"blue":11},{"issue":"2025072","date":"2025-06-26","red":[2,14,17,25,27,29],"blue":5},{"issue":"2025071","date":"2025-06-24","red":[1,12,18,23,25,28],"blue":7},{"issue":"2025070","date":"2025-06-22","red":[2,3,15,21,22,33],"blue":6},{"issue":"2025069","date":"2025-06-19","red":[2,4,19,23,27,30],"blue":5},{"issue":"2025068","date":"2025-06-17","red":[5,7,8,19,20,31],"blue":7},{"issue":"2025067","date":"2025-06-15","red":[1,5,10,17,20,22],"blue":5},{"issue":"2025066","date":"2025-06-12","red":[6,22,24,27,28,30],"blue":4},{"issue":"2025065","date":"2025-06-10","red":[6,10,13,14,15,20],"blue":11},{"issue":"2025064","date":"2025-06-08","red":[2,10,13,22,29,33],"blue":16},{"issue":"2025063","date":"2025-06-05","red":[2,19,21,22,28,30],"blue":1},{"issue":"2025062","date":"2025-06-03","red":[6,8,9,13,25,31],"blue":14},{"issue":"2025061","date":"2025-06-01","red":[6,7,9,10,11,32],"blue":9},{"issue":"2025060","date":"2025-05-29","red":[6,14,18,25,28,30],"blue":1},{"issue":"2025059","date":"2025-05-27","red":[4,10,11,12,13,24],"blue":1},{"issue":"2025058","date":"2025-05-25","red":[2,6,7,9,10,20],"blue":6},{"issue":"2025057","date":"2025-05-22","red":[4,9,15,16,25,30],"blue":14},{"issue":"2025056","date":"2025-05-20","red":[1,2,10,14,28,31],"blue":3},{"issue":"2025055","date":"2025-05-18","red":[2,5,22,27,29,33],"blue":12},{"issue":"2025054","date":"2025-05-15","red":[5,7,10,21,24,27],"blue":16},{"issue":"2025053","date":"2025-05-13","red":[6,9,10,13,30,33],"blue":7},{"issue":"2025052","date":"2025-05-11","red":[6,7,10,17,20,26],"blue":9},{"issue":"2025051","date":"2025-05-08","red":[1,2,3,4,17,22],"blue":1},{"issue":"2025050","date":"2025-05-06","red":[9,12,15,18,22,33],"blue":16},{"issue":"2025049","date":"2025-05-04","red":[3,6,19,27,29,33],"blue":11},{"issue":"2025048","date":"2025-05-01","red":[16,21,22,23,27,31],"blue":10},{"issue":"2025047","date":"2025-04-29","red":[1,14,21,22,23,31],"blue":12},{"issue":"2025046","date":"2025-04-27","red":[2,3,10,16,29,33],"blue":1},{"issue":"2025045","date":"2025-04-24","red":[2,14,19,24,29,33],"blue":13},{"issue":"2025044","date":"2025-04-22","red":[2,3,7,8,14,28],"blue":11},{"issue":"2025043","date":"2025-04-20","red":[3,12,16,19,20,32],"blue":13},{"issue":"2025042","date":"2025-04-17","red":[7,13,19,23,27,33],"blue":12},{"issue":"2025041","date":"2025-04-15","red":[6,10,17,19,25,31],"blue":6},{"issue":"2025040","date":"2025-04-13","red":[2,6,8,9,10,24],"blue":11},{"issue":"2025039","date":"2025-04-10","red":[8,10,12,15,17,23],"blue":11},{"issue":"2025038","date":"2025-04-08","red":[6,19,20,23,26,33],"blue":9},{"issue":"2025037","date":"2025-04-06","red":[3,6,11,20,21,31],"blue":2},{"issue":"2025036","date":"2025-04-03","red":[5,11,13,16,19,32],"blue":7},{"issue":"2025035","date":"2025-04-01","red":[1,8,16,18,25,31],"blue":1},{"issue":"2025034","date":"2025-03-30","red":[5,8,13,14,24,26],"blue":12},{"issue":"2025033","date":"2025-03-27","red":[3,5,18,25,26,33],"blue":8},{"issue":"2025032","date":"2025-03-25","red":[3,8,10,14,16,21],"blue":3},{"issue":"2025031","date":"2025-03-23","red":[1,5,6,8,23,28],"blue":1},{"issue":"2025030","date":"2025-03-20","red":[4,6,7,30,31,33],"blue":6},{"issue":"2025029","date":"2025-03-18","red":[5,15,16,25,30,33],"blue":16},{"issue":"2025028","date":"2025-03-16","red":[4,9,14,15,18,25],"blue":15},{"issue":"2025027","date":"2025-03-13","red":[5,7,8,15,16,23],"blue":6},{"issue":"2025026","date":"2025-03-11","red":[9,10,12,14,19,32],"blue":7},{"issue":"2025025","date":"2025-03-09","red":[12,15,21,23,25,30],"blue":2},{"issue":"2025024","date":"2025-03-06","red":[10,11,22,27,30,32],"blue":15},{"issue":"2025023","date":"2025-03-04","red":[9,12,13,24,25,33],"blue":7},{"issue":"2025022","date":"2025-03-02","red":[11,17,18,20,28,30],"blue":10},{"issue":"2025021","date":"2025-02-27","red":[7,8,16,18,25,32],"blue":14},{"issue":"2025020","date":"2025-02-25","red":[4,11,13,16,26,30],"blue":15},{"issue":"2025019","date":"2025-02-23","red":[5,13,17,18,22,23],"blue":11},{"issue":"2025018","date":"2025-02-20","red":[3,9,18,21,28,29],"blue":11},{"issue":"2025017","date":"2025-02-18","red":[4,12,15,18,28,29],"blue":5},{"issue":"2025016","date":"2025-02-16","red":[2,3,12,16,20,29],"blue":14},{"issue":"2025015","date":"2025-02-13","red":[4,11,15,24,25,33],"blue":15},{"issue":"2025014","date":"2025-02-11","red":[6,7,9,13,21,27],"blue":5},{"issue":"2025013","date":"2025-02-09","red":[4,14,16,23,24,30],"blue":14},{"issue":"2025012","date":"2025-02-06","red":[7,11,13,18,27,31],"blue":11},{"issue":"2025011","date":"2025-01-26","red":[6,13,17,22,24,29],"blue":11},{"issue":"2025010","date":"2025-01-23","red":[4,6,7,16,17,21],"blue":8},{"issue":"2025009","date":"2025-01-21","red":[2,4,11,12,23,25],"blue":6},{"issue":"2025008","date":"2025-01-19","red":[9,14,16,17,25,33],"blue":11},{"issue":"2025007","date":"2025-01-16","red":[7,8,14,18,21,27],"blue":11},{"issue":"2025006","date":"2025-01-14","red":[1,7,8,17,20,22],"blue":6},{"issue":"2025005","date":"2025-01-12","red":[10,16,19,27,28,30],"blue":9},{"issue":"2025004","date":"2025-01-09","red":[3,7,17,27,29,32],"blue":4},{"issue":"2025003","date":"2025-01-07","red":[10,19,20,26,28,29],"blue":15},{"issue":"2025002","date":"2025-01-05","red":[9,12,13,15,22,26],"blue":11},{"issue":"2025001","date":"2025-01-02","red":[2,3,17,18,22,33],"blue":16},{"issue":"2024151","date":"2024-12-31","red":[5,10,16,19,29,32],"blue":4},{"issue":"2024150","date":"2024-12-29","red":[13,14,20,22,26,32],"blue":2},{"issue":"2024149","date":"2024-12-26","red":[3,9,16,17,18,22],"blue":16}],"pl5":[{"issue":"26340","date":"2026-12-20","digits":[8,5,7,3,4]},{"issue":"26339","date":"2026-12-19","digits":[9,6,5,7,2]},{"issue":"26338","date":"2026-12-18","digits":[8,6,4,5,0]},{"issue":"26337","date":"2026-12-17","digits":[1,4,8,9,4]},{"issue":"26336","date":"2026-12-16","digits":[8,2,0,7,1]},{"issue":"26335","date":"2026-12-15","digits":[5,0,9,0,8]},{"issue":"26334","date":"2026-12-14","digits":[7,8,9,1,3]},{"issue":"26333","date":"2026-12-13","digits":[6,1,4,4,7]},{"issue":"26332","date":"2026-12-12","digits":[9,5,7,1,5]},{"issue":"26331","date":"2026-12-11","digits":[4,3,9,4,3]},{"issue":"26330","date":"2026-12-10","digits":[1,5,5,8,2]},{"issue":"26329","date":"2026-12-09","digits":[3,1,1,5,8]},{"issue":"26328","date":"2026-12-08","digits":[1,8,2,6,9]},{"issue":"26327","date":"2026-12-07","digits":[9,7,0,1,1]},{"issue":"26326","date":"2026-12-06","digits":[2,1,5,2,9]},{"issue":"26325","date":"2026-12-05","digits":[5,3,2,5,4]},{"issue":"26324","date":"2026-12-04","digits":[3,2,2,8,4]},{"issue":"26323","date":"2026-12-03","digits":[5,2,7,3,5]},{"issue":"26322","date":"2026-12-02","digits":[9,2,5,1,8]},{"issue":"26321","date":"2026-12-01","digits":[4,9,3,6,7]},{"issue":"26320","date":"2026-11-30","digits":[9,5,7,0,2]},{"issue":"26319","date":"2026-11-29","digits":[9,7,2,7,7]},{"issue":"26318","date":"2026-11-28","digits":[5,0,4,0,8]},{"issue":"26317","date":"2026-11-27","digits":[5,5,3,4,8]},{"issue":"26316","date":"2026-11-26","digits":[1,4,0,0,6]},{"issue":"26315","date":"2026-11-25","digits":[4,0,2,2,7]},{"issue":"26314","date":"2026-11-24","digits":[8,4,3,4,3]},{"issue":"26313","date":"2026-11-23","digits":[0,3,6,6,7]},{"issue":"26312","date":"2026-11-22","digits":[7,7,1,4,4]},{"issue":"26311","date":"2026-11-21","digits":[8,4,0,5,7]},{"issue":"26310","date":"2026-11-20","digits":[1,6,2,6,9]},{"issue":"26309","date":"2026-11-19","digits":[0,3,3,0,9]},{"issue":"26308","date":"2026-11-18","digits":[3,6,2,9,1]},{"issue":"26307","date":"2026-11-17","digits":[0,6,7,4,7]},{"issue":"26306","date":"2026-11-16","digits":[0,3,2,4,3]},{"issue":"26305","date":"2026-11-15","digits":[2,6,0,8,1]},{"issue":"26304","date":"2026-11-14","digits":[2,9,0,1,7]},{"issue":"26303","date":"2026-11-13","digits":[2,8,6,7,2]},{"issue":"26302","date":"2026-11-12","digits":[9,8,2,9,2]},{"issue":"26301","date":"2026-11-11","digits":[5,4,4,6,3]},{"issue":"26300","date":"2026-11-10","digits":[3,9,8,7,0]},{"issue":"26299","date":"2026-11-09","digits":[1,7,0,2,9]},{"issue":"26298","date":"2026-11-08","digits":[5,9,7,0,8]},{"issue":"26297","date":"2026-11-07","digits":[7,7,7,8,7]},{"issue":"26296","date":"2026-11-06","digits":[3,2,0,5,1]},{"issue":"26295","date":"2026-11-05","digits":[2,9,1,2,9]},{"issue":"26294","date":"2026-11-04","digits":[3,2,9,3,8]},{"issue":"26293","date":"2026-11-03","digits":[8,1,1,4,6]},{"issue":"26292","date":"2026-11-02","digits":[4,4,6,1,0]},{"issue":"26291","date":"2026-11-01","digits":[2,7,6,2,4]},{"issue":"26290","date":"2026-10-31","digits":[0,3,9,3,6]},{"issue":"26289","date":"2026-10-30","digits":[2,9,9,5,9]},{"issue":"26288","date":"2026-10-29","digits":[4,1,5,7,2]},{"issue":"26287","date":"2026-10-28","digits":[1,5,4,4,8]},{"issue":"26286","date":"2026-10-27","digits":[2,1,8,1,9]},{"issue":"26285","date":"2026-10-26","digits":[6,1,3,0,0]},{"issue":"26284","date":"2026-10-25","digits":[6,7,7,2,6]},{"issue":"26283","date":"2026-10-24","digits":[2,5,8,4,5]},{"issue":"26282","date":"2026-10-23","digits":[6,4,7,4,5]},{"issue":"26281","date":"2026-10-22","digits":[9,8,3,8,1]},{"issue":"26280","date":"2026-10-21","digits":[8,6,4,0,3]},{"issue":"26279","date":"2026-10-20","digits":[4,7,1,8,4]},{"issue":"26278","date":"2026-10-19","digits":[5,8,3,8,3]},{"issue":"26277","date":"2026-10-18","digits":[2,7,8,5,5]},{"issue":"26276","date":"2026-10-17","digits":[9,0,6,5,1]},{"issue":"26275","date":"2026-10-16","digits":[2,0,6,6,6]},{"issue":"26274","date":"2026-10-15","digits":[3,6,1,9,5]},{"issue":"26273","date":"2026-10-14","digits":[7,0,3,6,7]},{"issue":"26272","date":"2026-10-13","digits":[8,9,0,2,0]},{"issue":"26271","date":"2026-10-12","digits":[6,2,2,4,6]},{"issue":"26270","date":"2026-10-11","digits":[6,4,1,2,4]},{"issue":"26269","date":"2026-10-10","digits":[0,6,7,4,0]},{"issue":"26268","date":"2026-10-09","digits":[3,0,0,7,6]},{"issue":"26267","date":"2026-10-08","digits":[2,1,6,2,1]},{"issue":"26266","date":"2026-10-07","digits":[1,2,1,7,2]},{"issue":"26265","date":"2026-10-06","digits":[9,5,4,6,7]},{"issue":"26264","date":"2026-10-05","digits":[5,9,2,0,1]},{"issue":"26263","date":"2026-09-30","digits":[1,7,1,4,2]},{"issue":"26262","date":"2026-09-29","digits":[2,7,3,0,2]},{"issue":"26261","date":"2026-09-28","digits":[5,3,8,5,9]},{"issue":"26260","date":"2026-09-27","digits":[4,4,9,1,0]},{"issue":"26259","date":"2026-09-26","digits":[3,7,9,0,2]},{"issue":"26258","date":"2026-09-25","digits":[1,3,7,4,1]},{"issue":"26257","date":"2026-09-24","digits":[4,9,3,3,0]},{"issue":"26256","date":"2026-09-23","digits":[6,9,0,4,3]},{"issue":"26255","date":"2026-09-22","digits":[7,6,4,2,5]},{"issue":"26254","date":"2026-09-21","digits":[0,6,9,4,0]},{"issue":"26253","date":"2026-09-20","digits":[8,9,3,5,1]},{"issue":"26252","date":"2026-09-19","digits":[1,9,0,9,0]},{"issue":"26251","date":"2026-09-18","digits":[2,3,7,7,1]},{"issue":"26250","date":"2026-09-17","digits":[9,8,5,8,1]},{"issue":"26249","date":"2026-09-16","digits":[8,7,2,4,1]},{"issue":"26248","date":"2026-09-15","digits":[1,2,6,2,2]},{"issue":"26247","date":"2026-09-14","digits":[0,5,1,9,8]},{"issue":"26246","date":"2026-09-13","digits":[2,8,6,6,5]},{"issue":"26245","date":"2026-09-12","digits":[1,2,5,0,2]},{"issue":"26244","date":"2026-09-11","digits":[6,2,0,4,3]},{"issue":"26243","date":"2026-09-10","digits":[9,1,5,5,3]},{"issue":"26242","date":"2026-09-09","digits":[2,4,4,8,2]},{"issue":"26241","date":"2026-09-08","digits":[0,5,0,7,6]},{"issue":"26240","date":"2026-09-07","digits":[5,7,9,5,3]},{"issue":"26239","date":"2026-09-06","digits":[4,7,0,6,1]},{"issue":"26238","date":"2026-09-05","digits":[3,6,1,7,3]},{"issue":"26237","date":"2026-09-04","digits":[9,5,0,8,1]},{"issue":"26236","date":"2026-09-03","digits":[1,7,3,2,6]},{"issue":"26235","date":"2026-09-02","digits":[7,7,9,6,7]},{"issue":"26234","date":"2026-09-01","digits":[3,0,1,2,9]},{"issue":"26233","date":"2026-08-31","digits":[1,6,3,4,0]},{"issue":"26232","date":"2026-08-30","digits":[8,0,2,3,3]},{"issue":"26231","date":"2026-08-29","digits":[1,8,7,9,9]},{"issue":"26230","date":"2026-08-28","digits":[9,4,6,8,3]},{"issue":"26229","date":"2026-08-27","digits":[2,8,0,5,4]},{"issue":"26228","date":"2026-08-26","digits":[5,6,0,2,5]},{"issue":"26227","date":"2026-08-25","digits":[4,3,1,9,5]},{"issue":"26226","date":"2026-08-24","digits":[2,0,1,6,9]},{"issue":"26225","date":"2026-08-23","digits":[1,1,6,3,5]},{"issue":"26224","date":"2026-08-22","digits":[9,1,2,4,0]},{"issue":"26223","date":"2026-08-21","digits":[2,2,3,7,3]},{"issue":"26222","date":"2026-08-20","digits":[8,7,7,7,1]},{"issue":"26221","date":"2026-08-19","digits":[9,6,9,8,8]},{"issue":"26220","date":"2026-08-18","digits":[4,8,2,9,9]},{"issue":"26219","date":"2026-08-17","digits":[6,6,2,1,9]},{"issue":"26218","date":"2026-08-16","digits":[0,7,9,5,0]},{"issue":"26217","date":"2026-08-15","digits":[0,1,9,6,6]},{"issue":"26216","date":"2026-08-14","digits":[9,5,3,0,0]},{"issue":"26215","date":"2026-08-13","digits":[9,2,7,3,8]},{"issue":"26214","date":"2026-08-12","digits":[0,1,4,9,0]},{"issue":"26213","date":"2026-08-11","digits":[7,4,0,7,1]},{"issue":"26212","date":"2026-08-10","digits":[8,3,9,4,3]},{"issue":"26211","date":"2026-08-09","digits":[5,1,5,4,3]},{"issue":"26210","date":"2026-08-08","digits":[0,9,4,5,1]},{"issue":"26209","date":"2026-08-07","digits":[9,8,2,7,7]},{"issue":"26208","date":"2026-08-06","digits":[4,7,1,8,6]},{"issue":"26207","date":"2026-08-05","digits":[8,6,6,4,4]},{"issue":"26206","date":"2026-08-04","digits":[7,0,9,6,5]},{"issue":"26205","date":"2026-08-03","digits":[8,0,6,0,8]},{"issue":"26204","date":"2026-08-02","digits":[6,7,4,0,7]},{"issue":"26203","date":"2026-08-01","digits":[1,3,5,6,8]},{"issue":"26202","date":"2026-07-31","digits":[9,6,1,7,0]},{"issue":"26201","date":"2026-07-30","digits":[8,6,2,7,1]},{"issue":"26200","date":"2026-07-29","digits":[0,7,7,2,0]},{"issue":"26199","date":"2026-07-28","digits":[3,0,5,0,7]},{"issue":"26198","date":"2026-07-27","digits":[7,1,9,0,7]},{"issue":"26197","date":"2026-07-26","digits":[4,7,3,4,1]},{"issue":"26196","date":"2026-07-25","digits":[7,2,6,3,2]},{"issue":"26195","date":"2026-07-24","digits":[5,9,5,1,6]},{"issue":"26194","date":"2026-07-23","digits":[7,0,1,0,6]},{"issue":"26193","date":"2026-07-22","digits":[1,8,0,6,8]},{"issue":"26192","date":"2026-07-21","digits":[3,0,6,1,4]},{"issue":"26191","date":"2026-07-20","digits":[0,6,9,8,9]},{"issue":"26190","date":"2026-07-19","digits":[5,5,4,0,8]},{"issue":"26189","date":"2026-07-18","digits":[9,5,0,6,5]},{"issue":"26188","date":"2026-07-17","digits":[6,0,7,7,0]},{"issue":"26187","date":"2026-07-16","digits":[0,8,6,7,8]},{"issue":"26186","date":"2026-07-15","digits":[6,6,5,0,1]},{"issue":"26185","date":"2026-07-14","digits":[7,8,5,7,9]},{"issue":"26184","date":"2026-07-13","digits":[1,4,2,4,6]},{"issue":"26183","date":"2026-07-12","digits":[3,5,2,6,2]},{"issue":"26182","date":"2026-07-11","digits":[3,1,3,4,0]},{"issue":"26181","date":"2026-07-10","digits":[1,2,4,4,4]},{"issue":"26180","date":"2026-07-09","digits":[0,0,5,7,2]},{"issue":"26179","date":"2026-07-08","digits":[3,9,6,2,3]},{"issue":"26178","date":"2026-07-07","digits":[8,3,7,9,9]},{"issue":"26177","date":"2026-07-06","digits":[8,2,6,7,0]},{"issue":"26176","date":"2026-07-05","digits":[5,8,4,8,1]},{"issue":"26175","date":"2026-07-04","digits":[8,3,8,1,3]},{"issue":"26174","date":"2026-07-03","digits":[1,5,7,6,6]},{"issue":"26173","date":"2026-07-02","digits":[2,5,9,7,5]},{"issue":"26172","date":"2026-07-01","digits":[7,7,1,1,5]},{"issue":"26171","date":"2026-06-30","digits":[0,4,8,1,7]},{"issue":"26170","date":"2026-06-29","digits":[4,1,7,7,2]},{"issue":"26169","date":"2026-06-28","digits":[8,8,4,7,3]},{"issue":"26168","date":"2026-06-27","digits":[1,9,2,7,4]},{"issue":"26167","date":"2026-06-26","digits":[0,1,2,3,1]},{"issue":"26166","date":"2026-06-25","digits":[2,2,9,5,0]},{"issue":"26165","date":"2026-06-24","digits":[2,9,4,4,9]},{"issue":"26164","date":"2026-06-23","digits":[7,1,5,7,2]},{"issue":"26163","date":"2026-06-22","digits":[3,4,6,4,9]},{"issue":"26162","date":"2026-06-21","digits":[3,6,9,6,3]},{"issue":"26161","date":"2026-06-20","digits":[5,6,2,0,5]},{"issue":"26160","date":"2026-06-19","digits":[5,5,1,6,4]},{"issue":"26159","date":"2026-06-18","digits":[5,5,7,6,0]},{"issue":"26158","date":"2026-06-17","digits":[9,1,1,3,3]},{"issue":"26157","date":"2026-06-16","digits":[8,3,0,3,4]},{"issue":"26156","date":"2026-06-15","digits":[6,4,1,7,0]},{"issue":"26155","date":"2026-06-14","digits":[4,8,5,4,7]},{"issue":"26154","date":"2026-06-13","digits":[4,7,3,8,6]},{"issue":"26153","date":"2026-06-12","digits":[3,8,9,4,9]},{"issue":"26152","date":"2026-06-11","digits":[1,5,1,4,8]},{"issue":"26151","date":"2026-06-10","digits":[9,8,3,9,4]},{"issue":"26150","date":"2026-06-09","digits":[3,4,0,7,1]},{"issue":"26149","date":"2026-06-08","digits":[3,2,5,3,3]},{"issue":"26148","date":"2026-06-07","digits":[0,6,5,6,2]},{"issue":"26147","date":"2026-06-06","digits":[5,9,0,5,3]},{"issue":"26146","date":"2026-06-05","digits":[1,5,4,9,2]},{"issue":"26145","date":"2026-06-04","digits":[9,9,3,0,0]},{"issue":"26144","date":"2026-06-03","digits":[4,6,2,6,5]},{"issue":"26143","date":"2026-06-02","digits":[7,4,4,0,0]},{"issue":"26142","date":"2026-06-01","digits":[9,1,6,1,7]},{"issue":"26141","date":"2026-05-31","digits":[2,1,5,8,2]},{"issue":"26140","date":"2026-05-30","digits":[4,2,1,7,8]},{"issue":"26139","date":"2026-05-29","digits":[1,9,8,1,1]},{"issue":"26138","date":"2026-05-28","digits":[2,6,3,5,6]},{"issue":"26137","date":"2026-05-27","digits":[5,4,4,3,6]},{"issue":"26136","date":"2026-05-26","digits":[4,6,6,2,3]},{"issue":"26135","date":"2026-05-25","digits":[9,3,9,2,5]},{"issue":"26134","date":"2026-05-24","digits":[5,1,5,3,3]},{"issue":"26133","date":"2026-05-23","digits":[5,4,3,7,0]},{"issue":"26132","date":"2026-05-22","digits":[4,4,3,5,0]},{"issue":"26131","date":"2026-05-21","digits":[9,6,8,4,1]},{"issue":"26130","date":"2026-05-20","digits":[0,7,0,1,3]},{"issue":"26129","date":"2026-05-19","digits":[6,8,3,3,1]},{"issue":"26128","date":"2026-05-18","digits":[5,1,2,2,8]},{"issue":"26127","date":"2026-05-17","digits":[9,3,6,0,3]},{"issue":"26126","date":"2026-05-16","digits":[8,3,5,2,6]},{"issue":"26125","date":"2026-05-15","digits":[8,6,7,2,1]},{"issue":"26124","date":"2026-05-14","digits":[7,8,5,3,2]},{"issue":"26123","date":"2026-05-13","digits":[9,5,5,1,2]},{"issue":"26122","date":"2026-05-12","digits":[7,4,7,6,1]},{"issue":"26121","date":"2026-05-11","digits":[0,4,0,3,3]},{"issue":"26120","date":"2026-05-10","digits":[2,9,6,4,8]},{"issue":"26119","date":"2026-05-09","digits":[2,2,2,1,9]},{"issue":"26118","date":"2026-05-08","digits":[2,7,2,3,1]},{"issue":"26117","date":"2026-05-07","digits":[0,9,1,2,8]},{"issue":"26116","date":"2026-05-06","digits":[9,5,1,4,3]},{"issue":"26115","date":"2026-05-05","digits":[3,3,3,0,1]},{"issue":"26114","date":"2026-05-04","digits":[0,1,7,7,3]},{"issue":"26113","date":"2026-05-03","digits":[9,2,5,8,5]},{"issue":"26112","date":"2026-05-02","digits":[6,5,2,9,3]},{"issue":"26111","date":"2026-05-01","digits":[8,7,7,9,0]},{"issue":"26110","date":"2026-04-30","digits":[3,4,3,0,4]},{"issue":"26109","date":"2026-04-29","digits":[0,8,8,1,2]},{"issue":"26108","date":"2026-04-28","digits":[6,5,6,3,8]},{"issue":"26107","date":"2026-04-27","digits":[1,5,4,1,3]},{"issue":"26106","date":"2026-04-26","digits":[3,4,3,9,9]},{"issue":"26105","date":"2026-04-25","digits":[2,1,7,6,3]},{"issue":"26104","date":"2026-04-24","digits":[7,8,6,7,0]},{"issue":"26103","date":"2026-04-23","digits":[9,0,1,2,0]},{"issue":"26102","date":"2026-04-22","digits":[4,9,0,2,6]},{"issue":"26101","date":"2026-04-21","digits":[0,9,0,3,3]},{"issue":"26100","date":"2026-04-20","digits":[2,0,7,5,8]},{"issue":"26099","date":"2026-04-19","digits":[4,2,4,1,4]},{"issue":"26098","date":"2026-04-18","digits":[9,7,4,3,5]},{"issue":"26097","date":"2026-04-17","digits":[2,2,6,8,2]},{"issue":"26096","date":"2026-04-16","digits":[6,4,3,9,1]},{"issue":"26095","date":"2026-04-15","digits":[5,6,8,1,9]},{"issue":"26094","date":"2026-04-14","digits":[9,3,8,1,1]},{"issue":"26093","date":"2026-04-13","digits":[9,9,8,7,6]},{"issue":"26092","date":"2026-04-12","digits":[7,6,1,2,0]},{"issue":"26091","date":"2026-04-11","digits":[2,0,2,8,2]},{"issue":"26090","date":"2026-04-10","digits":[9,5,4,4,3]},{"issue":"26089","date":"2026-04-09","digits":[2,1,6,3,4]},{"issue":"26088","date":"2026-04-08","digits":[4,7,4,5,9]},{"issue":"26087","date":"2026-04-07","digits":[0,7,0,7,6]},{"issue":"26086","date":"2026-04-06","digits":[3,3,4,8,8]},{"issue":"26085","date":"2026-04-05","digits":[0,2,0,7,7]},{"issue":"26084","date":"2026-04-04","digits":[0,0,4,9,3]},{"issue":"26083","date":"2026-04-03","digits":[9,0,3,4,0]},{"issue":"26082","date":"2026-04-02","digits":[0,4,8,3,8]},{"issue":"26081","date":"2026-04-01","digits":[6,9,0,1,6]},{"issue":"26080","date":"2026-03-31","digits":[7,7,0,0,6]},{"issue":"26079","date":"2026-03-30","digits":[1,9,5,9,9]},{"issue":"26078","date":"2026-03-29","digits":[6,3,4,8,6]},{"issue":"26077","date":"2026-03-28","digits":[7,8,0,7,4]},{"issue":"26076","date":"2026-03-27","digits":[4,1,9,6,4]},{"issue":"26075","date":"2026-03-26","digits":[4,3,7,4,3]},{"issue":"26074","date":"2026-03-25","digits":[4,0,6,3,3]},{"issue":"26073","date":"2026-03-24","digits":[3,2,5,0,0]},{"issue":"26072","date":"2026-03-23","digits":[1,1,5,1,4]},{"issue":"26071","date":"2026-03-22","digits":[5,5,1,5,3]},{"issue":"26070","date":"2026-03-21","digits":[1,3,1,8,9]},{"issue":"26069","date":"2026-03-20","digits":[1,1,4,6,9]},{"issue":"26068","date":"2026-03-19","digits":[8,4,0,0,9]},{"issue":"26067","date":"2026-03-18","digits":[4,2,8,1,2]},{"issue":"26066","date":"2026-03-17","digits":[8,0,7,8,7]},{"issue":"26065","date":"2026-03-16","digits":[8,5,1,8,5]},{"issue":"26064","date":"2026-03-15","digits":[5,2,8,9,4]},{"issue":"26063","date":"2026-03-14","digits":[7,2,3,8,4]},{"issue":"26062","date":"2026-03-13","digits":[3,1,5,4,2]},{"issue":"26061","date":"2026-03-12","digits":[3,4,7,4,9]},{"issue":"26060","date":"2026-03-11","digits":[1,1,8,0,0]},{"issue":"26059","date":"2026-03-10","digits":[2,0,9,9,6]},{"issue":"26058","date":"2026-03-09","digits":[5,9,0,6,4]},{"issue":"26057","date":"2026-03-08","digits":[4,7,9,3,1]},{"issue":"26056","date":"2026-03-07","digits":[1,1,9,2,1]},{"issue":"26055","date":"2026-03-06","digits":[5,3,7,5,2]},{"issue":"26054","date":"2026-03-05","digits":[6,5,5,6,4]},{"issue":"26053","date":"2026-03-04","digits":[7,4,4,9,2]},{"issue":"26052","date":"2026-03-03","digits":[6,4,9,1,5]},{"issue":"26051","date":"2026-03-02","digits":[0,4,5,3,7]},{"issue":"26050","date":"2026-03-01","digits":[4,3,5,4,7]},{"issue":"26049","date":"2026-02-28","digits":[5,9,2,5,9]},{"issue":"26048","date":"2026-02-27","digits":[0,9,7,6,7]},{"issue":"26047","date":"2026-02-26","digits":[3,3,0,4,5]},{"issue":"26046","date":"2026-02-25","digits":[7,0,3,2,3]},{"issue":"26045","date":"2026-02-24","digits":[1,4,4,7,1]},{"issue":"26044","date":"2026-02-13","digits":[0,5,1,6,2]},{"issue":"26043","date":"2026-02-12","digits":[1,7,9,2,7]},{"issue":"26042","date":"2026-02-11","digits":[7,9,5,2,4]},{"issue":"26041","date":"2026-02-10","digits":[6,3,9,6,5]},{"issue":"26040","date":"2026-02-09","digits":[0,0,9,7,9]},{"issue":"26039","date":"2026-02-08","digits":[8,5,2,8,8]},{"issue":"26038","date":"2026-02-07","digits":[7,8,9,8,7]},{"issue":"26037","date":"2026-02-06","digits":[7,2,4,5,2]},{"issue":"26036","date":"2026-02-05","digits":[7,8,8,2,4]},{"issue":"26035","date":"2026-02-04","digits":[7,1,7,0,4]},{"issue":"26034","date":"2026-02-03","digits":[2,1,6,9,9]},{"issue":"26033","date":"2026-02-02","digits":[1,4,1,3,2]},{"issue":"26032","date":"2026-02-01","digits":[7,3,0,7,8]},{"issue":"26031","date":"2026-01-31","digits":[7,8,6,9,6]},{"issue":"26030","date":"2026-01-30","digits":[8,1,1,5,2]},{"issue":"26029","date":"2026-01-29","digits":[6,1,3,7,8]},{"issue":"26028","date":"2026-01-28","digits":[4,9,9,9,5]},{"issue":"26027","date":"2026-01-27","digits":[0,8,4,0,7]},{"issue":"26026","date":"2026-01-26","digits":[2,9,1,4,4]},{"issue":"26025","date":"2026-01-25","digits":[1,8,1,1,1]},{"issue":"26024","date":"2026-01-24","digits":[2,6,8,3,2]},{"issue":"26023","date":"2026-01-23","digits":[4,9,5,2,7]},{"issue":"26022","date":"2026-01-22","digits":[2,5,5,0,2]},{"issue":"26021","date":"2026-01-21","digits":[2,6,3,0,2]},{"issue":"26020","date":"2026-01-20","digits":[0,9,5,8,4]},{"issue":"26019","date":"2026-01-19","digits":[8,4,8,9,7]},{"issue":"26018","date":"2026-01-18","digits":[8,9,6,3,2]},{"issue":"26017","date":"2026-01-17","digits":[1,1,2,8,8]},{"issue":"26016","date":"2026-01-16","digits":[2,1,5,9,1]},{"issue":"26015","date":"2026-01-15","digits":[2,0,2,4,4]},{"issue":"26014","date":"2026-01-14","digits":[8,3,3,8,2]},{"issue":"26013","date":"2026-01-13","digits":[4,7,7,8,7]},{"issue":"26012","date":"2026-01-12","digits":[5,2,2,0,1]},{"issue":"26011","date":"2026-01-11","digits":[0,3,0,6,7]},{"issue":"26010","date":"2026-01-10","digits":[9,2,0,3,4]},{"issue":"26009","date":"2026-01-09","digits":[2,4,8,2,1]},{"issue":"26008","date":"2026-01-08","digits":[5,0,9,6,3]},{"issue":"26007","date":"2026-01-07","digits":[1,2,6,6,0]},{"issue":"26006","date":"2026-01-06","digits":[7,1,8,8,8]},{"issue":"26005","date":"2026-01-05","digits":[0,6,1,6,9]},{"issue":"26004","date":"2026-01-04","digits":[8,7,8,8,2]},{"issue":"26003","date":"2026-01-03","digits":[0,8,6,8,9]},{"issue":"26002","date":"2026-01-02","digits":[6,8,9,2,3]},{"issue":"26001","date":"2026-01-01","digits":[8,3,0,1,3]},{"issue":"25351","date":"2025-12-31","digits":[6,1,7,2,9]},{"issue":"25350","date":"2025-12-30","digits":[6,7,3,4,4]},{"issue":"25349","date":"2025-12-29","digits":[0,3,2,2,6]},{"issue":"25348","date":"2025-12-28","digits":[3,7,3,1,4]},{"issue":"25347","date":"2025-12-27","digits":[6,9,5,6,7]},{"issue":"25346","date":"2025-12-26","digits":[8,2,6,0,8]},{"issue":"25345","date":"2025-12-25","digits":[4,3,1,9,7]},{"issue":"25344","date":"2025-12-24","digits":[4,9,5,7,0]},{"issue":"25343","date":"2025-12-23","digits":[0,1,2,5,9]},{"issue":"25342","date":"2025-12-22","digits":[0,7,9,2,3]},{"issue":"25341","date":"2025-12-21","digits":[8,1,7,5,4]},{"issue":"25340","date":"2025-12-20","digits":[2,5,5,6,0]},{"issue":"25339","date":"2025-12-19","digits":[9,0,0,4,9]},{"issue":"25338","date":"2025-12-18","digits":[1,6,4,6,3]},{"issue":"25337","date":"2025-12-17","digits":[5,5,4,3,8]},{"issue":"25336","date":"2025-12-16","digits":[4,1,2,6,0]},{"issue":"25335","date":"2025-12-15","digits":[2,7,6,4,5]},{"issue":"25334","date":"2025-12-14","digits":[5,8,3,3,7]},{"issue":"25333","date":"2025-12-13","digits":[9,6,1,0,3]},{"issue":"25332","date":"2025-12-12","digits":[9,3,9,4,1]},{"issue":"25331","date":"2025-12-11","digits":[9,8,0,9,1]},{"issue":"25330","date":"2025-12-10","digits":[5,9,4,5,4]},{"issue":"25329","date":"2025-12-09","digits":[3,7,0,9,0]},{"issue":"25328","date":"2025-12-08","digits":[8,2,5,1,6]},{"issue":"25327","date":"2025-12-07","digits":[8,2,9,2,4]},{"issue":"25326","date":"2025-12-06","digits":[0,4,5,1,9]},{"issue":"25325","date":"2025-12-05","digits":[8,3,6,0,3]},{"issue":"25324","date":"2025-12-04","digits":[5,1,3,9,6]},{"issue":"25323","date":"2025-12-03","digits":[6,8,7,1,4]},{"issue":"25322","date":"2025-12-02","digits":[1,4,8,3,8]},{"issue":"25321","date":"2025-12-01","digits":[5,6,8,0,8]},{"issue":"25320","date":"2025-11-30","digits":[7,2,5,6,2]},{"issue":"25319","date":"2025-11-29","digits":[8,6,5,5,0]},{"issue":"25318","date":"2025-11-28","digits":[4,3,8,4,9]},{"issue":"25317","date":"2025-11-27","digits":[7,5,6,6,9]},{"issue":"25316","date":"2025-11-26","digits":[9,1,8,1,5]},{"issue":"25315","date":"2025-11-25","digits":[9,7,3,6,7]},{"issue":"25314","date":"2025-11-24","digits":[8,0,2,4,5]},{"issue":"25313","date":"2025-11-23","digits":[4,4,5,5,1]},{"issue":"25312","date":"2025-11-22","digits":[1,0,9,5,0]},{"issue":"25311","date":"2025-11-21","digits":[1,1,4,5,0]},{"issue":"25310","date":"2025-11-20","digits":[0,1,6,5,9]},{"issue":"25309","date":"2025-11-19","digits":[5,2,7,2,9]},{"issue":"25308","date":"2025-11-18","digits":[2,3,4,6,5]},{"issue":"25307","date":"2025-11-17","digits":[6,1,8,1,1]},{"issue":"25306","date":"2025-11-16","digits":[1,7,8,6,7]},{"issue":"25305","date":"2025-11-15","digits":[4,9,7,4,9]},{"issue":"25304","date":"2025-11-14","digits":[0,7,9,1,3]},{"issue":"25303","date":"2025-11-13","digits":[9,4,3,8,2]},{"issue":"25302","date":"2025-11-12","digits":[0,1,6,3,1]},{"issue":"25301","date":"2025-11-11","digits":[5,8,2,0,9]},{"issue":"25300","date":"2025-11-10","digits":[8,4,3,0,0]},{"issue":"25299","date":"2025-11-09","digits":[3,0,0,9,7]},{"issue":"25298","date":"2025-11-08","digits":[1,4,1,2,7]},{"issue":"25297","date":"2025-11-07","digits":[4,5,3,8,6]},{"issue":"25296","date":"2025-11-06","digits":[0,5,2,3,5]},{"issue":"25295","date":"2025-11-05","digits":[1,2,4,5,1]},{"issue":"25294","date":"2025-11-04","digits":[9,9,4,4,9]},{"issue":"25293","date":"2025-11-03","digits":[0,9,4,4,1]},{"issue":"25292","date":"2025-11-02","digits":[6,7,3,5,8]}]},"updatedAt":1797816098,"updatedAtText":"2026-12-21 09:21","source":"内嵌离线数据（中国体彩网 / 中国福利彩票官网）"};</script>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="env-warn" id="fileWarn">
+    <b>当前以文件方式打开，数据接口不可用。</b><br>
+    您正在直接打开本地 HTML 文件（<code>file://</code>），浏览器的同源策略会阻止页面访问 <code>/api/history</code> 接口，因此开奖记录、刷新与统计都无法取到数据。<br>
+    请关闭本页，双击项目目录下的 <code>start.bat</code> 启动本地服务，然后访问 <code>http://127.0.0.1:8848/</code> 即可正常使用。
+  </div>
+
+  <header class="top">
+    <div class="brand">
+      <h1>彩票数据分析</h1>
+      <span class="sub">开奖记录 · 号码统计 · 智能选号</span>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-game="dlt">超级大乐透</button>
+      <button class="tab" data-game="ssq">双色球</button>
+      <button class="tab" data-game="pl5">排列五</button>
+    </div>
+
+    <div class="status">
+      <span class="item"><span class="dot" id="dot"></span><span id="statusText">正在加载数据…</span></span>
+      <span class="item">数据来源：<strong id="sourceName">—</strong></span>
+      <span class="item">最后更新：<strong id="updateTime">—</strong></span>
+      <span class="item">最近成功：<strong id="lastOkTime">—</strong></span>
+      <span class="item">已载入：<strong id="totalCount">0</strong> 期</span>
+      <span class="spacer"></span>
+      <button class="btn primary" id="refreshBtn">刷新数据</button>
+    </div>
+  </header>
+
+  <!-- 开奖记录 -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>开奖记录</h2>
+      <span class="hint">按期号筛选 · 每页 50 期 · 长按任意行或点击「复制」可复制该期号码</span>
+    </div>
+    <div class="panel-body">
+      <div class="toolbar">
+        <input type="text" id="kw" placeholder="输入期号筛选，例如 2614">
+        <select id="pageSize">
+          <option value="50" selected>每页 50 期</option>
+          <option value="100">每页 100 期</option>
+          <option value="20">每页 20 期</option>
+        </select>
+        <button class="btn" id="copyPageBtn">复制当前页</button>
+        <span class="spacer"></span>
+        <span class="hint" id="filterInfo"></span>
+      </div>
+      <div class="table-scroll">
+        <table id="recTable">
+          <thead><tr><th style="width:120px">期号</th><th style="width:120px">开奖日期</th><th>开奖号码</th><th style="width:70px">操作</th></tr></thead>
+          <tbody id="recBody"><tr><td colspan="4" class="empty">正在加载…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span id="pageInfo">—</span>
+        <button class="btn sm" id="prevBtn">上一页</button>
+        <button class="btn sm" id="nextBtn">下一页</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 选号工作台 -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>选号工作台</h2>
+      <div class="wb-tabs" id="wbTabs">
+        <button class="wb-tab active" data-mode="quick">快捷策略</button>
+        <button class="wb-tab" data-mode="smart">智能推荐</button>
+        <button class="wb-tab" data-mode="disc">离散型筛选</button>
+        <button class="wb-tab" data-mode="multi">复式选号</button>
+        <button class="wb-tab" data-mode="dan" id="danTab">胆拖选号</button>
+      </div>
+      <span class="spacer"></span>
+      <span class="hint" id="wbHint">金额按 2.00 元/注计算</span>
+    </div>
+    <div class="panel-body" id="wbBody">
+      <div class="empty">正在加载…</div>
+    </div>
+  </section>
+
+  <!-- 数据分析 -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>数据分析</h2>
+      <div class="range-tabs" id="rangeTabs">
+        <button class="range-tab" data-win="20">近 20 期</button>
+        <button class="range-tab active" data-win="50">近 50 期</button>
+        <button class="range-tab" data-win="100">近 100 期</button>
+        <button class="range-tab" data-win="all">全部</button>
+      </div>
+      <span class="spacer"></span>
+      <span class="hint" id="rangeInfo"></span>
+    </div>
+    <div class="panel-body" id="analysisBody">
+      <div class="empty">正在加载…</div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="risk">风险提示：彩票开奖完全随机，历史统计不构成预测依据，仅供数据统计与娱乐参考。</div>
+    <div class="meta">本页面为本地运行工具，数据实时抓取自官方公开接口，仅在您本机 127.0.0.1:8848 提供服务；若抓取失败将回退本地缓存并明确标注。</div>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= 配置 ================= */
+  const GAMES = {
+    dlt: {
+      key:"dlt", name:"超级大乐透",
+      mainPick:5, mainMin:1, mainMax:35,
+      subPick:2, subMin:1, subMax:12,
+      mainLabel:"前区", subLabel:"后区",
+      mainBall:"orange", subBall:"blue",
+      sumUnit:"前区和值", spanUnit:"前区跨度"
+    },
+    ssq: {
+      key:"ssq", name:"双色球",
+      mainPick:6, mainMin:1, mainMax:33,
+      subPick:1, subMin:1, subMax:16,
+      mainLabel:"红球", subLabel:"蓝球",
+      mainBall:"red", subBall:"blue",
+      sumUnit:"红球和值", spanUnit:"红球跨度"
+    },
+    pl5: {
+      key:"pl5", name:"排列五",
+      digits:true,
+      posNames:["万位","千位","百位","十位","个位"],
+      sumUnit:"五位和值", spanUnit:"五位跨度"
+    }
+  };
+
+  const state = {
+    game:"dlt",
+    all:[],           // 倒序（最新在前）原始数据
+    ok:true,
+    reason:"",
+    source:"",
+    fetchedAt:0,
+    lastSuccess:0,    // 最近一次成功抓取的时间戳
+    lastError:"",     // 最近一次失败的可定位原因
+    kw:"",
+    page:1,
+    pageSize:50,
+    win:50,
+    loading:false,
+    fileMode: (location.protocol === "file:")
+  };
+
+  const $ = (id)=>document.getElementById(id);
+
+  /* ================= 工具 ================= */
+  function toast(msg){
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(()=>el.classList.remove("show"), 1600);
+  }
+
+  function fmtTime(ts){
+    if(!ts) return "—";
+    const ms = ts > 1e11 ? ts : ts*1000;   // 兼容秒级与毫秒级时间戳
+    const d = new Date(ms);
+    const p = (n)=>String(n).padStart(2,"0");
+    return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());
+  }
+
+  function esc(s){
+    return String(s==null?"":s).replace(/[&<>"']/g, (c)=>({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    })[c]);
+  }
+
+  function copyText(text){
+    const done = ()=>toast("已复制到剪贴板");
+    if(navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(text).then(done).catch(()=>fallback());
+    }else{
+      fallback();
+    }
+    function fallback(){
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position="fixed";
+      ta.style.left="-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      try{ document.execCommand("copy"); done(); }
+      catch(e){ toast("复制失败，请手动选择文本"); }
+      document.body.removeChild(ta);
+    }
+  }
+
+  /* ================= 号码解析 ================= */
+  function mainNums(item){
+    const g = GAMES[state.game];
+    if(g.digits) return item.digits || [];
+    if(state.game==="dlt") return item.front || [];
+    return item.red || [];
+  }
+  function subNums(item){
+    const g = GAMES[state.game];
+    if(g.digits) return [];
+    if(state.game==="dlt") return item.back || [];
+    return item.blue==null ? [] : [item.blue];
+  }
+  function rowText(item){
+    const g = GAMES[state.game];
+    const parts = [item.issue, item.date||""];
+    if(g.digits){
+      parts.push((item.digits||[]).join(" "));
+    }else{
+      parts.push(g.mainLabel+" "+(mainNums(item).map(n=>String(n).padStart(2,"0")).join(" ")));
+      parts.push(g.subLabel+" "+(subNums(item).map(n=>String(n).padStart(2,"0")).join(" ")));
+    }
+    return parts.join("  ");
+  }
+
+  /* ================= 加载数据 ================= */
+  const FETCH_TIMEOUT = 20000;
+
+  function classifyError(err){
+    // 返回可定位的失败原因
+    if(state.fileMode){
+      return "当前以文件方式打开（file://），数据接口不可用。请关闭本页，双击 start.bat 启动服务后访问 http://127.0.0.1:8848/";
+    }
+    if(err && err.name === "AbortError"){
+      return "请求超时：本地服务 " + (FETCH_TIMEOUT/1000) + " 秒内未返回数据（可能正在联网抓取官方数据或网络缓慢），请稍后点击刷新重试";
+    }
+    if(err && err.__http){
+      return "接口异常（HTTP " + err.__http + "）：本地服务已启动，但接口返回了错误状态码，请查看 start.bat 窗口的日志";
+    }
+    const msg = err && err.message ? String(err.message) : String(err);
+    if(/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(msg)){
+      return "无法连接本地服务（连接被拒）：请确认已通过 start.bat 启动服务且端口 8848 正常监听，并检查安全软件是否拦截了 python 的本地端口";
+    }
+    if(/JSON|Unexpected token/i.test(msg)){
+      return "接口返回内容不是合法 JSON：可能访问到了错误的端口或服务，请确认浏览器地址为 http://127.0.0.1:8848/";
+    }
+    return "数据获取失败：" + msg;
+  }
+
+
+  /* ============================================================
+     自动更新模块：手机端打开页面即联网抓取官方最新开奖，
+     抓到后与内嵌历史数据合并，并按彩种缓存到本机。
+     ============================================================ */
+  var CACHE_KEY = "lottery_auto_cache_v2";
+  var REMOTE_SRC = "官方实时数据（自动联网更新）";
+
+  function embeddedList(game){
+    var E = window.__EMBEDDED__;
+    return (E && E.data && E.data[game]) ? E.data[game] : null;
+  }
+
+  function readCache(){
+    try{
+      if(!window.localStorage) return {};
+      var raw = window.localStorage.getItem(CACHE_KEY);
+      if(!raw) return {};
+      var obj = JSON.parse(raw);
+      return (obj && obj.data) ? obj.data : {};
+    }catch(err){ return {}; }
+  }
+
+  function writeCache(game, list, source, ts){
+    try{
+      if(!window.localStorage) return;
+      var all = readCache();
+      all[game] = {list: list, source: source, ts: ts};
+      window.localStorage.setItem(CACHE_KEY, JSON.stringify({v: 2, updated: ts, data: all}));
+    }catch(err){ /* 配额或隐私模式，忽略 */ }
+  }
+
+  function mergeItems(primary, secondary){
+    var map = {};
+    function put(arr){
+      if(!arr) return;
+      for(var i = 0; i < arr.length; i++){
+        var it = arr[i];
+        if(!it || !it.issue) continue;
+        var key = String(it.issue);
+        if(!map[key]) map[key] = it;
+      }
+    }
+    put(primary); put(secondary);
+    var list = [];
+    for(var k in map){ if(Object.prototype.hasOwnProperty.call(map, k)) list.push(map[k]); }
+    list.sort(function(x, y){ return Number(y.issue) - Number(x.issue); });
+    return list;
+  }
+
+  function localPayload(game){
+    var cached = readCache()[game];
+    var emb = embeddedList(game);
+    var list = mergeItems(cached ? cached.list : null, emb);
+    if(!list.length) return null;
+    var ts = cached && cached.ts ? cached.ts : Date.now();
+    var source = cached && cached.source ? cached.source : "内嵌历史数据（中国体彩网 / 中国福利彩票官网）";
+    return {ok: true, game: game, list: list, count: list.length, source: source, fetchedAt: ts};
+  }
+
+  function sportteryUrl(gameNo, page){
+    return "https://webapi.sporttery.cn/gateway/lottery/getHistoryPageListV1.qry"
+      + "?gameNo=" + gameNo + "&provinceId=0&pageSize=100&isVerify=1&pageNo=" + page;
+  }
+  function cwlUrl(page){
+    return "https://www.cwl.gov.cn/cwl_admin/front/cwlkj/search/kjxx/findDrawNotice"
+      + "?name=ssq&issueCount=100&pageNo=" + page + "&pageSize=30&systemType=PC";
+  }
+
+  var PROXY_BUILDERS = [
+    function(u){ return "https://api.allorigins.win/raw?url=" + encodeURIComponent(u); },
+    function(u){ return "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u); },
+    function(u){ return "https://corsproxy.io/?url=" + encodeURIComponent(u); },
+    function(u){ return "https://api.cors.lol/?url=" + encodeURIComponent(u); },
+    function(u){ return "https://cors.eu.org/" + u; },
+    function(u){ return "https://api.allorigins.win/get?url=" + encodeURIComponent(u); }
+  ];
+
+  function unwrap(raw){
+    if(raw && typeof raw === "string"){
+      try{ return JSON.parse(raw); }catch(err){ return null; }
+    }
+    if(raw && typeof raw.contents === "string"){
+      try{ return JSON.parse(raw.contents); }catch(err){ return null; }
+    }
+    return raw;
+  }
+
+  function fetchJSON(url, timeout){
+    return new Promise(function(resolve, reject){
+      if(typeof fetch !== "function"){ reject(new Error("浏览器不支持 fetch")); return; }
+      var finished = false;
+      var timer = setTimeout(function(){
+        if(!finished){ finished = true; reject(new Error("请求超时")); }
+      }, timeout || 12000);
+      fetch(url, {method: "GET", cache: "no-store", mode: "cors", credentials: "omit"}).then(function(r){
+        if(!r.ok) throw new Error("HTTP " + r.status);
+        return r.text();
+      }).then(function(txt){
+        if(finished) return;
+        finished = true; clearTimeout(timer);
+        var obj = null;
+        try{ obj = JSON.parse(txt); }catch(err){ reject(new Error("返回内容无法解析")); return; }
+        var data = unwrap(obj);
+        if(!data){ reject(new Error("返回内容无法解析")); return; }
+        resolve(data);
+      }).catch(function(err){
+        if(finished) return;
+        finished = true; clearTimeout(timer);
+        reject(err);
+      });
+    });
+  }
+
+  function normDate(text){
+    var t = String(text || "").trim();
+    var m = t.match(/(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})/);
+    if(!m) return t.slice(0, 10);
+    var mm = m[2].length < 2 ? "0" + m[2] : m[2];
+    var dd = m[3].length < 2 ? "0" + m[3] : m[3];
+    return m[1] + "-" + mm + "-" + dd;
+  }
+
+  function toNums(text){
+    var parts = String(text || "").split(/[^0-9]+/);
+    var out = [];
+    for(var i = 0; i < parts.length; i++){
+      if(!parts[i]) continue;
+      var n = parseInt(parts[i], 10);
+      if(!isNaN(n)) out.push(n);
+    }
+    return out;
+  }
+
+  function parseSporttery(raw, game){
+    var value = (raw && (raw.value || raw.Value)) || {};
+    var rows = value.list || [];
+    var out = [];
+    for(var i = 0; i < rows.length; i++){
+      var row = rows[i] || {};
+      var issue = String(row.lotteryDrawNum || "").trim();
+      var nums = toNums(row.lotteryDrawResult);
+      var date = normDate(row.lotteryDrawTime);
+      if(!issue) continue;
+      if(game === "dlt"){
+        if(nums.length < 7) continue;
+        out.push({issue: issue, date: date, front: nums.slice(0, 5), back: nums.slice(5, 7)});
+      }else{
+        if(nums.length < 5) continue;
+        out.push({issue: issue, date: date, digits: nums.slice(0, 5)});
+      }
+    }
+    return out;
+  }
+
+  function parseCwl(raw){
+    var rows = (raw && raw.result) || [];
+    var out = [];
+    for(var i = 0; i < rows.length; i++){
+      var row = rows[i] || {};
+      var issue = String(row.code || "").trim();
+      if(!issue) continue;
+      var reds = toNums(String(row.red || "").replace(/\s+/g, ""));
+      var blueNum = toNums(row.blue);
+      if(reds.length < 6 || !blueNum.length) continue;
+      out.push({issue: issue, date: normDate(row.date), red: reds.slice(0, 6), blue: blueNum[0]});
+    }
+    return out;
+  }
+
+  function grab(urls, parser, timeout){
+    var out = [];
+    var idx = 0;
+    function step(){
+      if(idx >= urls.length) return Promise.resolve(out);
+      var url = urls[idx++];
+      return fetchJSON(url, timeout).then(function(raw){
+        var items = parser(raw) || [];
+        for(var i = 0; i < items.length; i++) out.push(items[i]);
+        return step();
+      }).catch(function(){
+        return out; /* 任一页失败即停止，返回已取到的部分 */
+      });
+    }
+    return step();
+  }
+
+  function remoteItems(game){
+    var urls = [];
+    var parser;
+    if(game === "ssq"){
+      urls.push(cwlUrl(1)); urls.push(cwlUrl(2));
+      parser = parseCwl;
+    }else{
+      var gameNo = (game === "dlt") ? "85" : "350133";
+      urls.push(sportteryUrl(gameNo, 1));
+      parser = function(raw){ return parseSporttery(raw, game); };
+    }
+    return grab(urls, parser, 12000).then(function(items){
+      if(items.length) return items;
+      /* 直连被跨域拦截时，依次尝试可用中转 */
+      var chain = Promise.resolve([]);
+      PROXY_BUILDERS.forEach(function(build){
+        chain = chain.then(function(acc){
+          if(acc.length) return acc;
+          var proxied = urls.map(build);
+          return grab(proxied, parser, 16000);
+        });
+      });
+      return chain;
+    });
+  }
+
+  var updating = {};
+
+  function autoUpdate(game, manual){
+    if(!game || updating[game]) return;
+    updating[game] = true;
+    function isCur(){ return state.game === game; }
+    if(isCur()){
+      state.loading = true;
+      $("refreshBtn").disabled = true;
+      $("statusText").textContent = manual ? "正在联网更新官方数据…" : "正在联网获取最新开奖…";
+      $("dot").className = "dot warn";
+    }
+    remoteItems(game).then(function(items){
+      if(!items.length) throw new Error("未获取到有效数据");
+      var cached = readCache()[game];
+      var merged = mergeItems(items, mergeItems(cached ? cached.list : null, embeddedList(game)));
+      writeCache(game, merged, REMOTE_SRC, Date.now());
+      if(isCur()){
+        var keepPage = state.page;
+        applyPayload({ok: true, game: game, list: merged, count: merged.length,
+                      source: REMOTE_SRC, fetchedAt: Date.now()});
+        if(keepPage > 1){ state.page = keepPage; renderRecords(); }
+        if(manual) toast("已更新到最新一期：" + (merged[0] ? merged[0].issue : ""));
+      }
+      return true;
+    }).catch(function(err){
+      if(isCur()){
+        var base = localPayload(game);
+        if(base) applyPayload(base);
+        if(manual) toast("联网更新失败：" + ((err && err.message) ? err.message : "网络不可用"));
+      }
+      return false;
+    }).then(function(ok){
+      updating[game] = false;
+      if(isCur()){
+        state.loading = false;
+        $("refreshBtn").disabled = false;
+        renderStatus();
+      }
+      if(ok && !manual) prewarm(game);
+    });
+  }
+
+  function prewarm(doneGame){
+    var rest = [];
+    if(doneGame !== "dlt") rest.push("dlt");
+    if(doneGame !== "ssq") rest.push("ssq");
+    if(doneGame !== "pl5") rest.push("pl5");
+    var i = 0;
+    function step(){
+      if(i >= rest.length) return;
+      var g = rest[i++];
+      setTimeout(function(){
+        remoteItems(g).then(function(items){
+          if(items.length){
+            var cached = readCache()[g];
+            var merged = mergeItems(items, mergeItems(cached ? cached.list : null, embeddedList(g)));
+            writeCache(g, merged, REMOTE_SRC, Date.now());
+            if(state.game === g){
+              applyPayload({ok: true, game: g, list: merged, count: merged.length,
+                            source: REMOTE_SRC, fetchedAt: Date.now()});
+            }
+          }
+          step();
+        }).catch(function(){ step(); });
+      }, 1200);
+    }
+    step();
+  }
+  /* ================= 自动更新模块结束 ================= */
+
+  function embeddedPayload(game){
+    const E = window.__EMBEDDED__;
+    const list = E && E.data ? E.data[game] : null;
+    if(!list || !list.length) return null;
+    return {ok:true, game:game, list:list, count:list.length,
+            source:(E.source || "内嵌离线数据"), fetchedAt:(E.updatedAt||0)*1000};
+  }
+
+  function applyPayload(res){
+    state.all = res.list || [];
+    state.ok = !!res.ok;
+    state.reason = res.reason || "";
+    state.source = res.source || "";
+    state.fetchedAt = res.fetchedAt || Date.now();
+    state.page = 1;
+    if(state.all.length){ state.lastSuccess = Date.now(); state.lastError = ""; }
+    else if(!state.ok){ state.lastError = res.reason || "接口未返回数据"; }
+    renderStatus();
+    renderRecords();
+    renderAnalysis();
+    renderWorkbench();
+  }
+
+  function load(game, force){
+    if(state.loading) return;
+    state.game = game || state.game;
+
+    if(state.fileMode){
+      const localFirst = localPayload(state.game);
+      if(localFirst) applyPayload(localFirst);
+      autoUpdate(state.game, !!force);
+      return;
+    }
+
+    state.loading = true;
+    $("refreshBtn").disabled = true;
+    $("statusText").textContent = force ? "正在刷新官方数据…" : "正在加载数据…";
+    $("dot").className = "dot warn";
+
+    const url = "/api/history?game="+encodeURIComponent(state.game)+"&count=300"+(force?"&force=1":"");
+    const ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    let timer = null;
+    if(ctrl) timer = setTimeout(()=>ctrl.abort(), FETCH_TIMEOUT);
+
+    fetch(url, {cache:"no-store", signal: ctrl ? ctrl.signal : undefined})
+      .then(r=>{
+        if(!r.ok){
+          const e = new Error("HTTP " + r.status);
+          e.__http = r.status;
+          throw e;
+        }
+        return r.json();
+      })
+      .then(res=>{
+        if(timer) clearTimeout(timer);
+        applyPayload(res);
+      })
+      .catch(err=>{
+        if(timer) clearTimeout(timer);
+        const emb = embeddedPayload(state.game);
+        if(emb && emb.list.length){
+          emb.reason = "在线接口不可用，已使用内嵌离线数据";
+          applyPayload(emb);
+          return;
+        }
+        state.all = [];
+        state.ok = false;
+        state.reason = classifyError(err);
+        state.lastError = state.reason;
+        state.source = "";
+        state.fetchedAt = 0;
+        renderStatus();
+        renderRecords();
+        renderAnalysis();
+        renderWorkbench();
+      })
+      .then(()=>{
+        state.loading = false;
+        $("refreshBtn").disabled = false;
+      });
+  }
+
+  function renderStatus(){
+    const g = GAMES[state.game];
+    $("dot").className = "dot " + (state.ok ? "" : (state.all.length ? "warn" : "bad"));
+    let text;
+    if(state.ok){
+      text = g.name + " 数据已就绪" + (state.all.length ? "" : "（暂无可显示记录）");
+    }else if(state.all.length){
+      text = "抓取异常，已降级展示本地缓存数据：" + (state.reason || "未知原因");
+    }else{
+      text = state.reason || "数据获取失败";
+    }
+    $("statusText").textContent = text;
+    $("sourceName").textContent = state.source || "—";
+    $("updateTime").textContent = fmtTime(state.fetchedAt);
+    $("lastOkTime").textContent = state.lastSuccess ? fmtTime(state.lastSuccess) : "—";
+    $("totalCount").textContent = state.all.length;
+  }
+
+  /* ================= 开奖记录 ================= */
+  function filteredList(){
+    const kw = state.kw.trim();
+    if(!kw) return state.all;
+    return state.all.filter(it=>String(it.issue).indexOf(kw) >= 0 || String(it.date||"").indexOf(kw) >= 0);
+  }
+
+  function renderRecords(){
+    const body = $("recBody");
+    const g = GAMES[state.game];
+    const list = filteredList();
+    const total = list.length;
+    const totalPage = Math.max(1, Math.ceil(total/state.pageSize));
+    if(state.page > totalPage) state.page = totalPage;
+    const begin = (state.page-1)*state.pageSize;
+    const rows = list.slice(begin, begin+state.pageSize);
+
+    $("filterInfo").textContent = state.kw ? ("筛选到 "+total+" 期") : "";
+    $("pageInfo").textContent = total ? ("第 "+state.page+" / "+totalPage+" 页 · 共 "+total+" 期") : "暂无数据";
+    $("prevBtn").disabled = state.page <= 1;
+    $("nextBtn").disabled = state.page >= totalPage;
+
+    if(!rows.length){
+      let msg;
+      if(!state.all.length){
+        msg = "<strong>暂无开奖记录</strong>"
+            + (state.reason ? esc(state.reason)+"<br>" : "")
+            + "请点击右上角「刷新数据」重试，或检查本机网络是否能访问官方接口。";
+      }else{
+        msg = "没有匹配「"+esc(state.kw)+"」的期号，请调整筛选条件。";
+      }
+      body.innerHTML = '<tr><td colspan="4" class="empty">'+msg+'</td></tr>';
+      return;
+    }
+
+    body.innerHTML = rows.map((it)=>{
+      const balls = [];
+      if(g.digits){
+        (it.digits||[]).forEach((d,i)=>{
+          balls.push('<span class="ball digit" title="'+g.posNames[i]+'">'+d+'</span>');
+        });
+      }else{
+        mainNums(it).forEach(n=>{ balls.push('<span class="ball '+g.mainBall+'">'+String(n).padStart(2,"0")+'</span>'); });
+        subNums(it).forEach(n=>{ balls.push('<span class="ball '+g.subBall+'">'+String(n).padStart(2,"0")+'</span>'); });
+      }
+      return '<tr data-issue="'+esc(it.issue)+'">'
+        + '<td class="issue">'+esc(it.issue)+'</td>'
+        + '<td class="date">'+esc(it.date||"—")+'</td>'
+        + '<td><div class="balls">'+balls.join("")+'</div></td>'
+        + '<td><button class="btn sm" data-copy="'+esc(it.issue)+'">复制</button></td>'
+        + '</tr>';
+    }).join("");
+
+    // 按钮复制
+    body.querySelectorAll("[data-copy]").forEach(btn=>{
+      btn.addEventListener("click", (ev)=>{
+        ev.stopPropagation();
+        const issue = btn.getAttribute("data-copy");
+        const target = state.all.filter(x=>String(x.issue)===issue)[0]
+                    || list.filter(x=>String(x.issue)===issue)[0];
+        if(target) copyText(rowText(target));
+      });
+    });
+
+    // 长按复制
+    body.querySelectorAll("tr[data-issue]").forEach(tr=>{
+      let timer = null;
+      const start = ()=>{
+        tr.classList.add("lp");
+        timer = setTimeout(()=>{
+          const issue = tr.getAttribute("data-issue");
+          const target = state.all.filter(x=>String(x.issue)===issue)[0];
+          if(target) copyText(rowText(target));
+          tr.classList.remove("lp");
+          timer = null;
+        }, 600);
+      };
+      const cancel = ()=>{
+        if(timer){ clearTimeout(timer); timer = null; }
+        tr.classList.remove("lp");
+      };
+      tr.addEventListener("mousedown", start);
+      tr.addEventListener("touchstart", start, {passive:true});
+      ["mouseup","mouseleave","touchend","touchcancel","touchmove"].forEach(ev=>{
+        tr.addEventListener(ev, cancel, {passive:true});
+      });
+    });
+  }
+
+  /* ================= 统计计算 ================= */
+  // 取分析窗口数据：返回倒序数组（最新在前）
+  function windowList(){
+    const list = state.all;
+    if(state.win === "all") return list.slice();
+    return list.slice(0, Math.min(state.win, list.length));
+  }
+
+  function numFrequency(listAsc, min, max){
+    // listAsc：时间正序
+    const freq = {}, miss = {};
+    for(let n=min;n<=max;n++){ freq[n]=0; miss[n]=listAsc.length; }
+    for(let i=listAsc.length-1;i>=0;i--){
+      const set = new Set(mainNums(listAsc[i]));
+      for(let n=min;n<=max;n++){
+        if(set.has(n)){
+          freq[n]++;
+          if(miss[n]===listAsc.length) miss[n] = listAsc.length-1-i;
+        }
+      }
+    }
+    return {freq, miss};
+  }
+
+  function heatMap(freq){
+    const entries = Object.keys(freq).map(k=>({n:Number(k), c:freq[k]}));
+    const sorted = entries.slice().sort((a,b)=>b.c-a.c);
+    const hotCount = Math.max(1, Math.round(sorted.length*0.25));
+    const heat = {};
+    sorted.slice(0, hotCount).forEach(e=>{ heat[e.n] = "hot"; });
+    sorted.slice(-hotCount).forEach(e=>{ heat[e.n] = heat[e.n] || "cold"; });
+    return heat;
+  }
+
+  function distOf(listAsc, group){
+    const g = GAMES[state.game];
+    const pick = g.digits ? 5 : g.mainPick;
+    const arr = new Array(pick+1).fill(0);
+    listAsc.forEach(it=>{
+      const nums = mainNums(it);
+      if(!nums.length) return;
+      if(group === "odd"){
+        arr[nums.filter(n=>n%2===1).length]++;
+      }else{
+        const mid = g.digits ? 5 : (g.mainMin + g.mainMax)/2;
+        arr[nums.filter(n=>n >= mid).length]++;
+      }
+    });
+    return arr;
+  }
+
+  function seriesOf(listAsc, kind){
+    const g = GAMES[state.game];
+    const out = [];
+    listAsc.forEach(it=>{
+      const nums = mainNums(it);
+      if(!nums.length) return;
+      if(kind === "sum"){
+        out.push(nums.reduce((a,b)=>a+b,0));
+      }else{
+        out.push(Math.max.apply(null, nums) - Math.min.apply(null, nums));
+      }
+    });
+    return out;
+  }
+
+  function avg(arr){
+    if(!arr.length) return 0;
+    return arr.reduce((a,b)=>a+b,0)/arr.length;
+  }
+
+  /* ================= 图表（Canvas 自绘） ================= */
+  const COLORS = {
+    line:"#3ea6ff", lineFill:"rgba(62,166,255,.14)",
+    bar:"#3d7cf0", barHot:"#e0524b", barAlt:"#2fa96b",
+    grid:"#1e2b39", axis:"#5c6e80", text:"#7d8fa3"
+  };
+
+  function setup(canvas){
+    const dpr = window.devicePixelRatio || 1;
+    const cssW = Math.max(240, canvas.parentElement.clientWidth - 28);
+    const cssH = 170;
+    canvas.width = Math.round(cssW*dpr);
+    canvas.height = Math.round(cssH*dpr);
+    canvas.style.width = "100%";
+    canvas.style.height = cssH+"px";
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,cssW,cssH);
+    return {ctx, w:cssW, h:cssH};
+  }
+
+  function drawAxis(ctx, box, min, max, ticks){
+    const {left, top, right, bottom} = box;
+    ctx.strokeStyle = COLORS.grid;
+    ctx.lineWidth = 1;
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "10px Consolas, Menlo, monospace";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for(let i=0;i<=ticks;i++){
+      const y = top + (bottom-top)*i/ticks;
+      ctx.beginPath();
+      ctx.moveTo(left, Math.round(y)+.5);
+      ctx.lineTo(right, Math.round(y)+.5);
+      ctx.stroke();
+      const val = max - (max-min)*i/ticks;
+      ctx.fillText(String(Math.round(val*10)/10), left-6, y);
+    }
+  }
+
+  function drawLineChart(canvas, values, labels, opts){
+    opts = opts || {};
+    const {ctx, w, h} = setup(canvas);
+    if(!values.length){
+      ctx.fillStyle = COLORS.text; ctx.font="12px system-ui"; ctx.textAlign="center";
+      ctx.fillText("暂无可统计的数据", w/2, h/2);
+      return;
+    }
+    const box = {left:38, top:14, right:w-10, bottom:h-24};
+    let min = Math.min.apply(null, values);
+    let max = Math.max.apply(null, values);
+    if(opts.zeroBase) { min = 0; }
+    if(max === min){ max = min + 1; }
+    const pad = (max-min)*0.12;
+    min = Math.max(0, min - pad); max = max + pad;
+
+    drawAxis(ctx, box, min, max, 4);
+
+    const n = values.length;
+    const xAt = (i)=> box.left + (n===1 ? (box.right-box.left)/2 : (box.right-box.left)*i/(n-1));
+    const yAt = (v)=> box.bottom - (box.bottom-box.top)*(v-min)/(max-min);
+
+    // 面积
+    const grad = ctx.createLinearGradient(0, box.top, 0, box.bottom);
+    grad.addColorStop(0, opts.fill || COLORS.lineFill);
+    grad.addColorStop(1, "rgba(62,166,255,0)");
+    ctx.beginPath();
+    ctx.moveTo(xAt(0), yAt(values[0]));
+    for(let i=1;i<n;i++) ctx.lineTo(xAt(i), yAt(values[i]));
+    ctx.lineTo(xAt(n-1), box.bottom);
+    ctx.lineTo(xAt(0), box.bottom);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // 折线
+    ctx.beginPath();
+    ctx.moveTo(xAt(0), yAt(values[0]));
+    for(let i=1;i<n;i++) ctx.lineTo(xAt(i), yAt(values[i]));
+    ctx.strokeStyle = opts.color || COLORS.line;
+    ctx.lineWidth = 1.8;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+
+    // 数据点（点数较少时）
+    if(n <= 40){
+      ctx.fillStyle = opts.color || COLORS.line;
+      for(let i=0;i<n;i++){
+        ctx.beginPath();
+        ctx.arc(xAt(i), yAt(values[i]), 2.2, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+
+    // 均值线
+    if(opts.avgLine){
+      const m = avg(values);
+      const y = yAt(m);
+      ctx.save();
+      ctx.setLineDash([4,4]);
+      ctx.strokeStyle = "#e0a13c";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(box.left, y); ctx.lineTo(box.right, y); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = "#e0a13c";
+      ctx.font = "10px Consolas, Menlo, monospace";
+      ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText("均值 "+Math.round(m*10)/10, box.left+4, y-2);
+    }
+
+    // x 轴标签
+    ctx.fillStyle = COLORS.text;
+    ctx.font = "10px Consolas, Menlo, monospace";
+    ctx.textBaseline = "top";
+    const step = Math.max(1, Math.ceil(n/6));
+    for(let i=0;i<n;i+=step){
+      ctx.textAlign = i===0 ? "left" : (i+step>=n ? "right" : "center");
+      const label = labels && labels[i] ? labels[i] : String(i+1);
+      ctx.fillText(label, xAt(i), box.bottom+6);
+    }
+  }
+
+  function drawBarChart(canvas, labels, values, opts){
+    opts = opts || {};
+    const {ctx, w, h} = setup(canvas);
+    if(!values.length){
+      ctx.fillStyle = COLORS.text; ctx.font="12px system-ui"; ctx.textAlign="center";
+      ctx.fillText("暂无可统计的数据", w/2, h/2);
+      return;
+    }
+    const box = {left:38, top:14, right:w-10, bottom:h-24};
+    const max = Math.max.apply(null, values.concat([1]));
+    drawAxis(ctx, box, 0, max, 4);
+
+    const n = values.length;
+    const slot = (box.right-box.left)/n;
+    const bw = Math.min(34, slot*0.56);
+    const total = values.reduce((a,b)=>a+b,0) || 1;
+
+    for(let i=0;i<n;i++){
+      const v = values[i];
+      const x = box.left + slot*i + (slot-bw)/2;
+      const hgt = (box.bottom-box.top) * v/max;
+      const y = box.bottom - hgt;
+      const g2 = ctx.createLinearGradient(0, y, 0, box.bottom);
+      g2.addColorStop(0, opts.color || COLORS.bar);
+      g2.addColorStop(1, "rgba(61,124,240,.35)");
+      ctx.fillStyle = v === Math.max.apply(null, values) ? (opts.highlight || COLORS.barHot) : g2;
+      ctx.beginPath();
+      const r = Math.min(3, bw/2);
+      ctx.moveTo(x, box.bottom);
+      ctx.lineTo(x, y+r);
+      ctx.quadraticCurveTo(x, y, x+r, y);
+      ctx.lineTo(x+bw-r, y);
+      ctx.quadraticCurveTo(x+bw, y, x+bw, y+r);
+      ctx.lineTo(x+bw, box.bottom);
+      ctx.closePath();
+      ctx.fill();
+
+      // 数值
+      ctx.fillStyle = "#b9cade";
+      ctx.font = "10px Consolas, Menlo, monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.fillText(String(v), x+bw/2, y-2);
+
+      // 百分比
+      ctx.fillStyle = COLORS.text;
+      ctx.textBaseline = "top";
+      ctx.fillText((Math.round(v/total*1000)/10)+"%", x+bw/2, box.bottom+6 + 12);
+
+      // 标签
+      ctx.fillStyle = "#8ea6bd";
+      ctx.fillText(labels[i], x+bw/2, box.bottom+6);
+    }
+  }
+
+  /* ================= 分析渲染 ================= */
+  function cardHTML(k, v, unit){
+    return '<div class="stat-card"><div class="k">'+esc(k)+'</div>'
+         + '<div class="v">'+esc(v)+(unit?'<small>'+esc(unit)+'</small>':'')+'</div></div>';
+  }
+
+  function renderAnalysis(){
+    const host = $("analysisBody");
+    const g = GAMES[state.game];
+    const listDesc = windowList();
+    const listAsc = listDesc.slice().reverse();
+
+    if(!listDesc.length){
+      host.innerHTML = '<div class="empty"><strong>暂无可分析的数据</strong>'
+        + (state.reason ? esc(state.reason)+'<br>' : '')
+        + '数据加载成功后，此处会展示号码频次、冷热遗漏与走势图表。</div>';
+      $("rangeInfo").textContent = "";
+      return;
+    }
+
+    $("rangeInfo").textContent = "统计范围：" + listDesc.length + " 期（"
+      + (listDesc[listDesc.length-1].issue || "") + " 至 " + (listDesc[0].issue || "") + "）";
+
+    let html = "";
+
+    if(g.digits){
+      html += renderPL5(listAsc, listDesc);
+    }else{
+      html += renderNumberGame(listAsc, listDesc, g);
+    }
+
+    host.innerHTML = html;
+    // 图表需在 DOM 插入后绘制
+    requestAnimationFrame(()=>drawCharts(listDesc.length));
+  }
+
+  function chartsSkeleton(){
+    return '<div class="charts">'
+      + '<div class="chart-box"><h4 id="chTitle1">—</h4><canvas id="ch1"></canvas><div class="cap" id="cap1"></div></div>'
+      + '<div class="chart-box"><h4 id="chTitle2">—</h4><canvas id="ch2"></canvas><div class="cap" id="cap2"></div></div>'
+      + '<div class="chart-box"><h4 id="chTitle3">—</h4><canvas id="ch3"></canvas><div class="cap" id="cap3"></div></div>'
+      + '<div class="chart-box"><h4 id="chTitle4">—</h4><canvas id="ch4"></canvas><div class="cap" id="cap4"></div></div>'
+      + '</div>';
+  }
+
+  let chartCtx = {};
+
+  function renderNumberGame(listAsc, listDesc, g){
+    const stat = numFrequency(listAsc, g.mainMin, g.mainMax);
+    const heat = heatMap(stat.freq);
+    const sums = seriesOf(listAsc, "sum");
+    const spans = seriesOf(listAsc, "span");
+    const oddDist = distOf(listAsc, "odd");
+    const bigDist = distOf(listAsc, "size");
+
+    chartCtx = {sums, spans, oddDist, bigDist, labels: listDesc.map(it=>it.issue)};
+
+    let html = '<div class="stat-cards">'
+      + cardHTML("统计期数", listAsc.length, "期")
+      + cardHTML(g.sumUnit+"均值", Math.round(avg(sums)*10)/10)
+      + cardHTML(g.sumUnit+"最高", sums.length?Math.max.apply(null,sums):0)
+      + cardHTML(g.sumUnit+"最低", sums.length?Math.min.apply(null,sums):0)
+      + cardHTML(g.spanUnit+"均值", Math.round(avg(spans)*10)/10)
+      + '</div>';
+
+    // 号码频次
+    html += '<h3 class="blk">'+g.mainLabel+'号码频次与遗漏（'+listAsc.length+' 期）</h3>';
+    html += '<div class="legend"><span><i style="background:#6b3b38"></i>热号（出现次数前 25%）</span>'
+         + '<span><i style="background:#28455f"></i>冷号（出现次数后 25%）</span>'
+         + '<span>遗漏 = 距离最近一次出现的期数</span></div>';
+    html += '<div class="numgrid">';
+    for(let n=g.mainMin;n<=g.mainMax;n++){
+      const cls = heat[n] || "";
+      html += '<div class="numcell '+cls+'">'
+        + '<div class="n">'+String(n).padStart(2,"0")+'</div>'
+        + '<div class="row"><span>出现</span><b>'+stat.freq[n]+'</b></div>'
+        + '<div class="row"><span>遗漏</span><b>'+(stat.miss[n]===listAsc.length?"未出":stat.miss[n])+'</b></div>'
+        + '</div>';
+    }
+    html += '</div>';
+
+    // 后区/蓝球
+    if(g.subMax){
+      const subStat = numFrequencySub(listAsc, g.subMin, g.subMax);
+      const subHeat = heatMap(subStat.freq);
+      html += '<h3 class="blk">'+g.subLabel+'号码频次与遗漏</h3>';
+      html += '<div class="numgrid">';
+      for(let n=g.subMin;n<=g.subMax;n++){
+        const cls = subHeat[n] || "";
+        html += '<div class="numcell '+cls+'">'
+          + '<div class="n">'+String(n).padStart(2,"0")+'</div>'
+          + '<div class="row"><span>出现</span><b>'+subStat.freq[n]+'</b></div>'
+          + '<div class="row"><span>遗漏</span><b>'+(subStat.miss[n]===listAsc.length?"未出":subStat.miss[n])+'</b></div>'
+          + '</div>';
+      }
+      html += '</div>';
+    }
+
+    // 区间分布表
+    html += '<h3 class="blk">'+g.mainLabel+'区间分布（三区）</h3>';
+    html += zoneTable(listAsc, g);
+
+    // 图表
+    html += '<h3 class="blk">走势与分布图表</h3>';
+    html += chartsSkeleton();
+
+    chartCtx.titles = [
+      g.sumUnit+"走势",
+      "奇偶分布（奇数个数）",
+      "大小分布（大号个数）",
+      g.spanUnit+"走势"
+    ];
+    chartCtx.caps = [
+      "虚线段为区间均值，横轴为最近开奖期号",
+      "统计每期开出奇数个数所对应的期数",
+      "大号定义：数值大于区间中位数（"+((g.mainMin+g.mainMax)/2)+"）",
+      "跨度 = 最大号码 - 最小号码"
+    ];
+    chartCtx.types = ["line","bar","bar","line"];
+    return html;
+  }
+
+  function numFrequencySub(listAsc, min, max){
+    const freq = {}, miss = {};
+    for(let n=min;n<=max;n++){ freq[n]=0; miss[n]=listAsc.length; }
+    for(let i=listAsc.length-1;i>=0;i--){
+      const set = new Set(subNums(listAsc[i]));
+      for(let n=min;n<=max;n++){
+        if(set.has(n)){
+          freq[n]++;
+          if(miss[n]===listAsc.length) miss[n] = listAsc.length-1-i;
+        }
+      }
+    }
+    return {freq, miss};
+  }
+
+  function zoneTable(listAsc, g){
+    const span = (g.mainMax - g.mainMin + 1)/3;
+    const zones = [
+      [g.mainMin, g.mainMin+Math.floor(span)-1],
+      [g.mainMin+Math.floor(span), g.mainMin+Math.floor(span*2)-1],
+      [g.mainMin+Math.floor(span*2), g.mainMax]
+    ];
+    const counts = zones.map(()=>new Array(g.mainPick+1).fill(0));
+    const totals = zones.map(()=>0);
+    listAsc.forEach(it=>{
+      const nums = mainNums(it);
+      zones.forEach((z, zi)=>{
+        nums.forEach(n=>{
+          if(n>=z[0] && n<=z[1]){ totals[zi]++; }
+        });
+      });
+      // 每期各区个数分布
+      const per = zones.map(z=>nums.filter(n=>n>=z[0]&&n<=z[1]).length);
+      per.forEach((c, zi)=>{ if(counts[zi][c]!==undefined) counts[zi][c]++; });
+    });
+
+    let html = '<div class="table-scroll"><table class="mini"><thead><tr><th>区间</th><th>号码范围</th><th>累计出现</th><th>占比</th><th>单期平均</th></tr></thead><tbody>';
+    const allTotal = totals.reduce((a,b)=>a+b,0) || 1;
+    zones.forEach((z, zi)=>{
+      html += '<tr><td>第 '+(zi+1)+' 区</td>'
+        + '<td>'+String(z[0]).padStart(2,"0")+' - '+String(z[1]).padStart(2,"0")+'</td>'
+        + '<td>'+totals[zi]+'</td>'
+        + '<td>'+(Math.round(totals[zi]/allTotal*1000)/10)+'%</td>'
+        + '<td>'+(Math.round(totals[zi]/listAsc.length*100)/100)+'</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    return html;
+  }
+
+  function renderPL5(listAsc, listDesc){
+    const posNames = GAMES.pl5.posNames;
+    // 逐位频次与遗漏
+    const freq = [], miss = [];
+    for(let p=0;p<5;p++){
+      const f = {}, m = {};
+      for(let d=0;d<=9;d++){ f[d]=0; m[d]=listAsc.length; }
+      for(let i=listAsc.length-1;i>=0;i--){
+        const d = (listAsc[i].digits||[])[p];
+        if(d===undefined) continue;
+        if(m[d]===listAsc.length) m[d] = listAsc.length-1-i;
+      }
+      listAsc.forEach(it=>{
+        const d = (it.digits||[])[p];
+        if(d!==undefined) f[d]++;
+      });
+      freq.push(f); miss.push(m);
+    }
+
+    const sums = seriesOf(listAsc, "sum");
+    const spans = seriesOf(listAsc, "span");
+    const oddDist = distOf(listAsc, "odd");
+    const bigDist = distOf(listAsc, "size");
+
+    // 重号：与上期同位相同个数；连号：相邻两位差值绝对值为 1 的个数
+    const repeatDist = new Array(6).fill(0);
+    const seqDist = new Array(5).fill(0);
+    let repeatSum = 0, seqSum = 0, repeatCnt = 0;
+    for(let i=1;i<listAsc.length;i++){
+      const cur = listAsc[i].digits||[], prev = listAsc[i-1].digits||[];
+      let rep = 0;
+      for(let p=0;p<5;p++) if(cur[p]===prev[p]) rep++;
+      repeatDist[rep]++; repeatSum += rep; repeatCnt++;
+    }
+    listAsc.forEach(it=>{
+      const d = it.digits||[];
+      let seq = 0;
+      for(let p=0;p<4;p++) if(Math.abs(d[p]-d[p+1])===1) seq++;
+      if(seqDist[seq]!==undefined) seqDist[seq]++;
+      seqSum += seq;
+    });
+
+    chartCtx = {sums, spans, oddDist, bigDist, labels: listDesc.map(it=>it.issue),
+                titles:["五位和值走势","奇数个数分布","大号个数分布（≥5）","五位跨度走势"],
+                caps:["虚线段为区间均值，横轴为最近开奖期号","统计每期 5 位中奇数出现的个数",
+                      "大号定义：单个位置数值 ≥ 5","跨度 = 五位最大数字 - 最小数字"],
+                types:["line","bar","bar","line"]};
+
+    let html = '<div class="stat-cards">'
+      + cardHTML("统计期数", listAsc.length, "期")
+      + cardHTML("和值均值", Math.round(avg(sums)*10)/10)
+      + cardHTML("和值最高", sums.length?Math.max.apply(null,sums):0)
+      + cardHTML("和值最低", sums.length?Math.min.apply(null,sums):0)
+      + cardHTML("跨度均值", Math.round(avg(spans)*10)/10)
+      + cardHTML("平均重号", repeatCnt?Math.round(repeatSum/repeatCnt*100)/100:0, "位")
+      + cardHTML("平均连号", listAsc.length?Math.round(seqSum/listAsc.length*100)/100:0, "组")
+      + '</div>';
+
+    // 逐位频次表
+    html += '<h3 class="blk">逐位数字频次与遗漏（单元格格式：次数 / 遗漏期数）</h3>';
+    html += '<div class="table-scroll"><table class="mini"><thead><tr><th>数字</th>';
+    posNames.forEach(p=>{ html += '<th>'+p+'</th>'; });
+    html += '</tr></thead><tbody>';
+    for(let d=0; d<=9; d++){
+      html += '<tr><td>'+d+'</td>';
+      for(let p=0;p<5;p++){
+        const c = freq[p][d];
+        const m = miss[p][d];
+        const missTxt = (m===listAsc.length) ? "未出" : m;
+        html += '<td>'+c+' / '+missTxt+'</td>';
+      }
+      html += '</tr>';
+    }
+    // 汇总行
+    html += '</tbody></table></div>';
+
+    // 重号、连号统计
+    html += '<h3 class="blk">重号与连号统计</h3>';
+    html += '<div class="table-scroll"><table class="mini"><thead><tr><th>与上期同位相同个数</th>';
+    for(let i=0;i<=5;i++) html += '<th>'+i+' 位</th>';
+    html += '</tr></thead><tbody><tr><td>期数</td>';
+    repeatDist.forEach(c=>{ html += '<td>'+c+'</td>'; });
+    html += '</tr><tr><td>占比</td>';
+    repeatDist.forEach(c=>{ html += '<td>'+(repeatCnt?Math.round(c/repeatCnt*1000)/10:0)+'%</td>'; });
+    html += '</tr></tbody></table></div>';
+
+    html += '<div class="table-scroll" style="margin-top:12px"><table class="mini"><thead><tr><th>相邻两位差值为 1 的组数</th>';
+    for(let i=0;i<=4;i++) html += '<th>'+i+' 组</th>';
+    html += '</tr></thead><tbody><tr><td>期数</td>';
+    seqDist.forEach(c=>{ html += '<td>'+c+'</td>'; });
+    html += '</tr><tr><td>占比</td>';
+    seqDist.forEach(c=>{ html += '<td>'+(listAsc.length?Math.round(c/listAsc.length*1000)/10:0)+'%</td>'; });
+    html += '</tr></tbody></table></div>';
+
+    // 图表
+    html += '<h3 class="blk">走势与分布图表</h3>';
+    html += chartsSkeleton();
+    return html;
+  }
+
+  function drawCharts(){
+    if(!chartCtx || !chartCtx.labels) return;
+    const titles = chartCtx.titles || [];
+    const caps = chartCtx.caps || [];
+    const types = chartCtx.types || ["line","bar","bar","line"];
+    const datasets = [chartCtx.sums, chartCtx.oddDist, chartCtx.bigDist, chartCtx.spans];
+
+    for(let i=0;i<4;i++){
+      const tEl = $("chTitle"+(i+1));
+      const cEl = $("cap"+(i+1));
+      const canvas = $("ch"+(i+1));
+      if(!tEl || !canvas) continue;
+      tEl.textContent = titles[i] || "";
+      if(cEl) cEl.textContent = caps[i] || "";
+
+      const data = datasets[i];
+      if(types[i] === "line"){
+        drawLineChart(canvas, data, chartCtx.labels, {avgLine:true});
+      }else{
+        const labels = data.map((_, idx)=>String(idx));
+        drawBarChart(canvas, labels, data, {});
+      }
+    }
+  }
+
+  /* ================= 事件绑定 ================= */
+  $("tabs").addEventListener("click", (ev)=>{
+    const btn = ev.target.closest(".tab");
+    if(!btn) return;
+    const game = btn.getAttribute("data-game");
+    if(game === state.game && state.all.length) return;
+    document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active", t === btn));
+    state.win = 50;
+    document.querySelectorAll(".range-tab").forEach(t=>t.classList.toggle("active", t.getAttribute("data-win")==="50"));
+    load(game, false);
+  });
+
+  $("rangeTabs").addEventListener("click", (ev)=>{
+    const btn = ev.target.closest(".range-tab");
+    if(!btn) return;
+    document.querySelectorAll(".range-tab").forEach(t=>t.classList.toggle("active", t === btn));
+    const w = btn.getAttribute("data-win");
+    state.win = (w === "all") ? "all" : parseInt(w, 10);
+    renderAnalysis();
+  });
+
+  $("kw").addEventListener("input", (ev)=>{
+    state.kw = ev.target.value || "";
+    state.page = 1;
+    renderRecords();
+  });
+
+  $("pageSize").addEventListener("change", (ev)=>{
+    state.pageSize = parseInt(ev.target.value, 10) || 50;
+    state.page = 1;
+    renderRecords();
+  });
+
+  $("prevBtn").addEventListener("click", ()=>{
+    if(state.page > 1){ state.page--; renderRecords(); window.scrollTo({top:0, behavior:"smooth"}); }
+  });
+
+  $("nextBtn").addEventListener("click", ()=>{
+    const total = filteredList().length;
+    const totalPage = Math.max(1, Math.ceil(total/state.pageSize));
+    if(state.page < totalPage){ state.page++; renderRecords(); }
+  });
+
+  $("copyPageBtn").addEventListener("click", ()=>{
+    const list = filteredList();
+    const begin = (state.page-1)*state.pageSize;
+    const rows = list.slice(begin, begin+state.pageSize);
+    if(!rows.length){ toast("当前页没有可复制的记录"); return; }
+    copyText(rows.map(rowText).join("\n"));
+  });
+
+  $("refreshBtn").addEventListener("click", ()=>{
+    if(state.fileMode){ autoUpdate(state.game, true); } else { load(state.game, true); }
+  });
+
+  let resizeTimer = null;
+  window.addEventListener("resize", ()=>{
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(drawCharts, 200);
+  });
+
+  /* ================= 选号工作台：状态与算法 ================= */
+  const PRIMES = new Set([2,3,5,7,11,13,17,19,23,29,31,37]);
+  const BET_PRICE = 2;
+  const POS_NAMES = ["万位","千位","百位","十位","个位"];
+
+  const WB = {
+    mode:"quick",
+    quick:{strategy:"hot", count:5, res:[]},
+    smart:{want:5, trendN:30, res:[], on:{sum:1,trend:0,odd:1,zone:1,big:1,span:1,cons:1,prime:1,rep:1},
+           mode:{}, manual:{}, hint:""},
+    disc:{want:5, level:"mid", res:[], useManual:false, manual:{cv:{},gap:{},sd:{},uniq:{},span:{}}, hint:""},
+    multi:{main:[], sub:[], pos:[[],[],[],[],[]]},
+    dan:{dan:[], drag:[], sdan:[], sdrag:[], pos:[[],[],[],[],[]]},
+    detail:false
+  };
+
+  function isPL(){ return !!GAMES[state.game].digits; }
+  function pad2(n){ return String(n).padStart(2,"0"); }
+  function money(n){ return (n*BET_PRICE).toFixed(2); }
+
+  function comb(n,k){
+    if(n<0||k<0||k>n) return 0;
+    k = Math.min(k, n-k);
+    let r = 1;
+    for(let i=1;i<=k;i++) r = r*(n-k+i)/i;
+    return Math.round(r);
+  }
+  function mainPool(){
+    const g=GAMES[state.game], arr=[];
+    for(let n=g.mainMin;n<=g.mainMax;n++) arr.push(n);
+    return arr;
+  }
+  function ballPool(){
+    const g=GAMES[state.game], arr=[];
+    for(let n=g.subMin;n<=g.subMax;n++) arr.push(n);
+    return arr;
+  }
+  function zoneOf(n){
+    if(isPL()) return n<=3?0:(n<=6?1:2);
+    if(state.game==="dlt") return n<=12?0:(n<=24?1:2);
+    return n<=11?0:(n<=22?1:2);
+  }
+  function zoneTag(i){
+    if(isPL()) return ["数字 0-3","数字 4-6","数字 7-9"][i];
+    if(state.game==="dlt") return ["一区 1-12","二区 13-24","三区 25-35"][i];
+    return ["一区 1-11","二区 12-22","三区 23-33"][i];
+  }
+  function bigThr(){ return isPL()?5:(state.game==="dlt"?18:17); }
+
+  function mainOfItem(it){
+    const g=GAMES[state.game];
+    return g.digits ? (it.digits||[]) : (state.game==="dlt" ? (it.front||[]) : (it.red||[]));
+  }
+
+  function buildCtx(){
+    const g=GAMES[state.game];
+    const N = Math.max(10, Math.min(100, WB.smart.trendN||30));
+    const list = state.all;
+    const freq={}, omit={};
+    list.slice(0, N).forEach(it=>{ mainOfItem(it).forEach(n=>{ freq[n]=(freq[n]||0)+1; }); });
+    const lo = g.digits?0:g.mainMin, hi = g.digits?9:g.mainMax;
+    for(let n=lo;n<=hi;n++){
+      let o=0;
+      for(let i=0;i<list.length;i++){ if(mainOfItem(list[i]).indexOf(n)>=0) break; o++; }
+      omit[n]=o;
+    }
+    const prev = list.length ? mainOfItem(list[0]) : null;
+    return {freq, omit, prev, N};
+  }
+
+  function trendScore(n, ctx){
+    if(!ctx) return 0;
+    return (ctx.freq[n]||0)*1 - (ctx.omit[n]||0)*0.15;
+  }
+
+  function metrics(nums, ctx){
+    const raw = (nums||[]).slice();
+    const pl = isPL();
+    const arr = pl ? raw.slice() : raw.slice().sort((a,b)=>a-b);
+    const n = arr.length;
+    if(!n) return {sum:0,span:0,odd:0,big:0,prime:0,zones:[0,0,0],zone:"0:0:0",cons:0,gap:0,sd:0,cv:0,mean:0,uniq:0,dup:false,rep:0,trend:0};
+    const sum = arr.reduce((a,b)=>a+b,0);
+    const mean = sum/n;
+    const span = Math.max.apply(null,arr) - Math.min.apply(null,arr);
+    const odd = arr.filter(x=>x%2===1).length;
+    const bt = bigThr();
+    const big = arr.filter(x=>x>=bt).length;
+    const prime = arr.filter(x=>PRIMES.has(x)).length;
+    const z=[0,0,0];
+    arr.forEach(x=>{ z[zoneOf(x)]++; });
+    let cons=0;
+    const seq = pl ? raw : arr;
+    for(let i=1;i<seq.length;i++) if(seq[i]-seq[i-1]===1) cons++;
+    let gap=0;
+    if(n>1){ let s=0; for(let i=1;i<arr.length;i++) s+=arr[i]-arr[i-1]; gap=s/(n-1); }
+    const sd = Math.sqrt(arr.reduce((a,x)=>a+(x-mean)*(x-mean),0)/n);
+    const cv = mean ? sd/mean : 0;
+    const uniq = new Set(arr).size;
+    let rep=0;
+    if(ctx && ctx.prev){
+      if(pl){
+        for(let i=0;i<Math.min(5,raw.length);i++) if(raw[i]===ctx.prev[i]) rep++;
+      }else{
+        const s = new Set(ctx.prev);
+        arr.forEach(x=>{ if(s.has(x)) rep++; });
+      }
+    }
+    let trend=0;
+    if(ctx) trend = arr.reduce((a,x)=>a+trendScore(x,ctx),0)/n;
+    return {sum,span,odd,big,prime,zones:z,zone:z.join(":"),cons,gap,sd,cv,mean,uniq,dup:(uniq<arr.length),rep,trend};
+  }
+
+  function histMetrics(ctx){
+    const list = state.all.slice(0,100), out=[];
+    for(let i=0;i<list.length;i++){
+      const nums = mainOfItem(list[i]);
+      if(!nums.length) continue;
+      const prevIt = list[i+1];
+      const prev = prevIt ? mainOfItem(prevIt) : null;
+      out.push(metrics(nums, {freq:ctx.freq, omit:ctx.omit, prev:prev, N:ctx.N}));
+    }
+    return out;
+  }
+
+  function quantile(sorted, q){
+    if(!sorted.length) return 0;
+    const pos = (sorted.length-1)*q;
+    const lo = Math.floor(pos), hi = Math.ceil(pos);
+    if(lo===hi) return sorted[lo];
+    return sorted[lo] + (sorted[hi]-sorted[lo])*(pos-lo);
+  }
+  function pctRank(sorted, v){
+    if(!sorted.length) return 0;
+    let c=0;
+    for(let i=0;i<sorted.length;i++){ if(sorted[i]<=v) c++; else break; }
+    if(!c) c = 1;
+    return Math.round(c/sorted.length*100);
+  }
+
+  function weightFor(n, ctx, strategy){
+    if(!ctx) return 1;
+    if(strategy==="hot") return 1 + (ctx.freq[n]||0)*1.5;
+    if(strategy==="cold") return 1 + (ctx.omit[n]||0)*0.35 + Math.max(0, 4-(ctx.freq[n]||0))*0.6;
+    return 1;
+  }
+  function pickOne(pool, wf){
+    let total=0; const ws=[];
+    for(let i=0;i<pool.length;i++){ const w=Math.max(0.0001, wf(pool[i])); ws.push(w); total+=w; }
+    let r = Math.random()*total;
+    for(let i=0;i<pool.length;i++){ r-=ws[i]; if(r<=0) return pool[i]; }
+    return pool[pool.length-1];
+  }
+  function pickWeighted(pool, k, wf){
+    const cand = pool.slice(), out=[];
+    const kk = Math.min(k, cand.length);
+    for(let i=0;i<kk;i++){
+      const v = pickOne(cand, wf);
+      const idx = cand.indexOf(v);
+      if(idx>=0) cand.splice(idx,1); else break;
+      out.push(v);
+    }
+    return out.sort((a,b)=>a-b);
+  }
+  function sampleCombination(ctx, strategy){
+    const g=GAMES[state.game];
+    if(g.digits){
+      const arr=[];
+      for(let i=0;i<5;i++) arr.push(pickOne([0,1,2,3,4,5,6,7,8,9], (n)=>weightFor(n,ctx,strategy)));
+      return {main:arr, sub:[]};
+    }
+    return {
+      main: pickWeighted(mainPool(), g.mainPick, (n)=>weightFor(n,ctx,strategy)),
+      sub: pickWeighted(ballPool(), g.subPick, ()=>1)
+    };
+  }
+
+  /* ---------- 智能推荐：9 项条件 ---------- */
+  function condDefs(){
+    const pl = isPL();
+    return [
+      {k:"sum",   name: pl?"五位和值":"和值区间",              step:1,   dec:0},
+      {k:"trend", name:"走势（近N期升降+断档加权）",           step:0.1, dec:2},
+      {k:"odd",   name:"奇数个数（奇偶比）",                   step:1,   dec:0},
+      {k:"zone",  name:"三区比",                               step:1,   dec:0, special:"zone"},
+      {k:"big",   name:"大号个数（大小比）",                   step:1,   dec:0},
+      {k:"span",  name:"跨度",                                 step:1,   dec:0},
+      {k:"cons",  name: pl?"邻位连号对数":"连号个数（相邻对数）", step:1,   dec:0},
+      {k:"prime", name:"质数个数（质合比）",                   step:1,   dec:0},
+      {k:"rep",   name: pl?"与上期同位重号位数":"与上期重号个数", step:1,   dec:0}
+    ];
+  }
+
+  function condValueText(def, m){
+    if(def.special==="zone") return m.zone;
+    const v = m[def.k];
+    return Number(v).toFixed(def.dec||0);
+  }
+
+  function zoneAutoGoal(hist){
+    const cnt={};
+    hist.forEach(m=>{ cnt[m.zone]=(cnt[m.zone]||0)+1; });
+    const keys = Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);
+    const allow=[], total=hist.length||1;
+    let acc=0;
+    for(const k of keys){
+      if(allow.length>=4) break;
+      allow.push(k); acc+=cnt[k];
+      if(acc/total>=0.5) break;
+    }
+    return allow;
+  }
+
+  function resolveConditions(hist){
+    const defs = condDefs(), out=[];
+    defs.forEach(def=>{
+      const on = !!WB.smart.on[def.k];
+      const mode = WB.smart.mode[def.k] || "auto";
+      const man = WB.smart.manual[def.k] || {};
+      if(def.special==="zone"){
+        if(mode==="auto"){
+          const allow = zoneAutoGoal(hist);
+          out.push({def, on, mode, auto:true,
+            goalText: allow.length ? ("允许形态 "+allow.join(" / ")) : "无历史样本",
+            test:(m)=>allow.indexOf(m.zone)>=0});
+        }else{
+          const zs = [man.z0, man.z1, man.z2].map(x=>(x===""||x==null)?NaN:parseInt(x,10));
+          const need = isPL()?5:GAMES[state.game].mainPick;
+          if(zs.some(v=>isNaN(v))){
+            out.push({def, on, mode, goalText:"请填写三区个数", test:()=>false, err:true});
+          }else if(zs[0]+zs[1]+zs[2]!==need){
+            out.push({def, on, mode, goalText:"三区个数之和必须等于 "+need, test:()=>false, err:true});
+          }else{
+            const key = zs.join(":");
+            out.push({def, on, mode, goalText:"必须为 "+key, test:(m)=>m.zone===key});
+          }
+        }
+        return;
+      }
+      if(mode==="auto"){
+        const vals = hist.map(m=>m[def.k]).filter(v=>typeof v==="number" && isFinite(v)).sort((a,b)=>a-b);
+        let lo = quantile(vals,0.25), hi = quantile(vals,0.75);
+        if(!def.dec){ lo=Math.floor(lo); hi=Math.ceil(hi); }
+        else { const p=Math.pow(10,def.dec); lo=Math.round(lo*p)/p; hi=Math.round(hi*p)/p; }
+        out.push({def, on, mode, auto:true, lo, hi,
+          goalText: lo+" ~ "+hi,
+          test:(m)=>m[def.k]>=lo-1e-9 && m[def.k]<=hi+1e-9});
+      }else{
+        const lo = (man.min===""||man.min==null)?null:parseFloat(man.min);
+        const hi = (man.max===""||man.max==null)?null:parseFloat(man.max);
+        if(lo==null && hi==null){
+          out.push({def, on, mode, goalText:"请填写上下限", test:()=>false, err:true});
+        }else if(lo!=null && hi!=null && lo>hi){
+          out.push({def, on, mode, goalText:"下限不能大于上限", test:()=>false, err:true});
+        }else{
+          out.push({def, on, mode,
+            goalText:(lo==null?"−∞":lo)+" ~ "+(hi==null?"+∞":hi),
+            test:(m)=>(lo==null||m[def.k]>=lo-1e-9) && (hi==null||m[def.k]<=hi+1e-9)});
+        }
+      }
+    });
+    return out;
+  }
+
+  /* ---------- 生成 ---------- */
+  function genQuick(){
+    const ctx = buildCtx(), g=GAMES[state.game];
+    const res=[], seen={};
+    let tries=0, limit = WB.quick.count*400;
+    while(res.length < WB.quick.count && tries < limit){
+      tries++;
+      const c = sampleCombination(ctx, WB.quick.strategy);
+      if(!g.digits){
+        if(c.main.length!==g.mainPick || c.sub.length!==g.subPick) continue;
+        const key = c.main.join(",")+"|"+c.sub.join(",");
+        if(seen[key]) continue;
+        seen[key]=1;
+      }
+      res.push(c);
+    }
+    WB.quick.res = res;
+  }
+
+  function genSmart(){
+    const ctx = buildCtx();
+    const hist = histMetrics(ctx);
+    const conds = resolveConditions(hist);
+    const active = conds.filter(c=>c.on);
+    WB.smart.res = [];
+    if(!active.length){ WB.smart.hint = "请至少启用一项条件。"; return; }
+    const errs = active.filter(c=>c.err);
+    if(errs.length){
+      WB.smart.hint = "条件设置有误：" + errs.map(c=>c.def.name+"（"+c.goalText+"）").join("；") + "，请先修正再生成。";
+      return;
+    }
+    const g=GAMES[state.game];
+    const res=[], passCount={}, seen={};
+    active.forEach(c=>{ passCount[c.def.k]=0; });
+    const t0 = Date.now();
+    let tries=0;
+    const MAXT = 150000;
+    while(res.length < WB.smart.want && tries < MAXT && (Date.now()-t0) < 3000){
+      tries++;
+      const c = sampleCombination(ctx, "random");
+      if(!g.digits && (c.main.length!==g.mainPick || c.sub.length!==g.subPick)) continue;
+      const m = metrics(c.main, ctx);
+      const passes = active.map(cc=>{ try{ return !!cc.test(m); }catch(e){ return false; } });
+      active.forEach((cc,i)=>{ if(passes[i]) passCount[cc.def.k]++; });
+      if(passes.every(Boolean)){
+        const key = g.digits ? c.main.join("") : c.main.join(",")+"|"+c.sub.join(",");
+        if(seen[key]) continue;
+        seen[key]=1;
+        res.push({main:c.main, sub:c.sub, m:m});
+      }
+    }
+    WB.smart.res = res;
+    if(!res.length){
+      const ranked = active.map(c=>({c, rate: tries?passCount[c.def.k]/tries:0})).sort((a,b)=>a.rate-b.rate);
+      const worst = ranked.slice(0,2).filter(x=>x.rate<1).map(x=>x.c.def.name+"（单独命中率约 "+Math.round(x.rate*100)+"%）");
+      WB.smart.hint = "在已启用的 "+active.length+" 项条件同时约束下，采样 "+tries+" 次仍无组合满足。"
+        + (worst.length ? ("建议优先放宽：" + worst.join("、") + "。") : "建议减少启用条件数。");
+    }else if(res.length < WB.smart.want){
+      WB.smart.hint = "仅找到 "+res.length+" 注同时满足全部条件的组合（采样 "+tries+" 次）。可减少条件或放宽区间以获得更多注数。";
+    }else{
+      WB.smart.hint = "";
+    }
+  }
+
+  /* ---------- 离散型筛选 ---------- */
+  function discDefs(){
+    if(isPL()){
+      return [
+        {k:"sd",   name:"标准差",         dec:2, desc:"5 位数字序列的标准差"},
+        {k:"uniq", name:"不同数字个数",   dec:0, desc:"5 位中出现的不重复数字个数"},
+        {k:"span", name:"跨度",           dec:0, desc:"最大位数字 − 最小位数字"}
+      ];
+    }
+    return [
+      {k:"cv",   name:"离散系数 CV",  dec:3, desc:"号码标准差 ÷ 号码均值"},
+      {k:"gap",  name:"平均间距",      dec:2, desc:"升序后相邻号码差的均值"},
+      {k:"span", name:"跨度",          dec:0, desc:"最大号 − 最小号"}
+    ];
+  }
+
+  function discBounds(stat){
+    const defs = discDefs(), bounds={};
+    const useMan = !!WB.disc.useManual;
+    defs.forEach(d=>{
+      if(useMan){
+        const mm = WB.disc.manual[d.k] || {};
+        bounds[d.k] = {
+          lo:(mm.min===""||mm.min==null)?null:parseFloat(mm.min),
+          hi:(mm.max===""||mm.max==null)?null:parseFloat(mm.max)
+        };
+      }else{
+        const rng = WB.disc.level==="low" ? [0,0.25] : (WB.disc.level==="high" ? [0.75,1] : [0.25,0.75]);
+        const s = stat[d.k] || [];
+        let lo = quantile(s, rng[0]), hi = quantile(s, rng[1]);
+        if(!d.dec){ lo = Math.ceil(lo); hi = Math.floor(hi); }
+        else { const p=Math.pow(10,d.dec); lo=Math.round(lo*p)/p; hi=Math.round(hi*p)/p; }
+        bounds[d.k] = {lo, hi};
+      }
+    });
+    return bounds;
+  }
+
+  function genDisc(){
+    const ctx = buildCtx();
+    const hist = histMetrics(ctx);
+    const defs = discDefs();
+    const stat = {};
+    defs.forEach(d=>{ stat[d.k] = hist.map(m=>m[d.k]).filter(v=>typeof v==="number"&&isFinite(v)).sort((a,b)=>a-b); });
+    const bounds = discBounds(stat);
+    const bad = defs.filter(d=>{
+      const b=bounds[d.k];
+      return b.lo!=null && b.hi!=null && b.lo>b.hi;
+    });
+    WB.disc.res = [];
+    if(bad.length){
+      WB.disc.hint = bad.map(d=>d.name+" 的下限大于上限").join("；") + "，请修正后重试。";
+      return;
+    }
+    const g=GAMES[state.game];
+    const res=[], seen={};
+    const t0=Date.now();
+    let tries=0;
+    const MAXT = 150000;
+    while(res.length < WB.disc.want && tries < MAXT && (Date.now()-t0) < 3000){
+      tries++;
+      const c = sampleCombination(ctx, "random");
+      if(!g.digits && (c.main.length!==g.mainPick || c.sub.length!==g.subPick)) continue;
+      const m = metrics(c.main, ctx);
+      const okAll = defs.every(d=>{
+        const b = bounds[d.k];
+        return (b.lo==null || m[d.k]>=b.lo-1e-9) && (b.hi==null || m[d.k]<=b.hi+1e-9);
+      });
+      if(!okAll) continue;
+      const key = g.digits ? c.main.join("") : c.main.join(",")+"|"+c.sub.join(",");
+      if(seen[key]) continue;
+      seen[key]=1;
+      res.push({main:c.main, sub:c.sub, m:m});
+    }
+    WB.disc.res = res;
+    if(!res.length){
+      WB.disc.hint = "在当前离散区间下，采样 "+tries+" 次仍无符合项。建议改用「中离散」档或手动放宽上下限。";
+    }else if(res.length < WB.disc.want){
+      WB.disc.hint = "仅找到 "+res.length+" 注符合离散条件（采样 "+tries+" 次），可放宽区间获得更多注数。";
+    }else{
+      WB.disc.hint = "";
+    }
+  }
+
+  /* ================= 选号工作台：渲染 ================= */
+  const STRATEGY_LABEL = {hot:"热号优先", cold:"冷号回补", rand:"均衡随机"};
+
+  function ballsHTML(main, sub, raw){
+    const f = raw ? (n=>String(n)) : pad2;
+    let h = '<span class="bl">';
+    h += (main||[]).map(n=>'<b>'+f(n)+'</b>').join("");
+    if(sub && sub.length) h += '<i>+</i>' + sub.map(n=>'<b class="sub">'+f(n)+'</b>').join("");
+    h += '</span>';
+    return h;
+  }
+  function betsText(list, raw){
+    const f = raw ? (n=>String(n)) : pad2;
+    return list.map((b,i)=>{
+      let s = "第"+(i+1)+"注  " + (b.main||[]).map(f).join(" ");
+      if(b.sub && b.sub.length) s += "  +  " + b.sub.map(f).join(" ");
+      return s;
+    }).join("\n");
+  }
+  function kCombos(arr, k, limit){
+    const out=[], lim = limit||400;
+    const rec=(start,cur)=>{
+      if(out.length>=lim) return;
+      if(cur.length===k){ out.push(cur.slice()); return; }
+      for(let i=start;i<arr.length;i++){
+        cur.push(arr[i]); rec(i+1,cur); cur.pop();
+        if(out.length>=lim) return;
+      }
+    };
+    rec(0,[]);
+    return out;
+  }
+  function arrToggle(arr, v){
+    const i = arr.indexOf(v);
+    if(i>=0) arr.splice(i,1); else arr.push(v);
+  }
+
+  function multiCount(g){
+    g = g || GAMES[state.game];
+    if(g.digits){
+      let cnt=1, any=false;
+      for(let i=0;i<5;i++){
+        const k = WB.multi.pos[i].length;
+        if(k){ any=true; cnt *= k; } else cnt *= 10;
+      }
+      return any?cnt:0;
+    }
+    return comb(WB.multi.main.length, g.mainPick) * comb(WB.multi.sub.length, g.subPick);
+  }
+
+  function multiBets(g){
+    if(g.digits){
+      const lists=[];
+      for(let i=0;i<5;i++) lists.push(WB.multi.pos[i].length ? WB.multi.pos[i].slice().sort((a,b)=>a-b) : [0,1,2,3,4,5,6,7,8,9]);
+      const out=[];
+      const rec=(i,cur)=>{
+        if(out.length>=50) return;
+        if(i===5){ out.push(cur.slice()); return; }
+        for(const v of lists[i]){ cur.push(v); rec(i+1,cur); cur.pop(); if(out.length>=50) return; }
+      };
+      rec(0,[]);
+      return out.map(a=>({main:a, sub:[]}));
+    }
+    const mains = kCombos(WB.multi.main.slice().sort((a,b)=>a-b), g.mainPick, 200);
+    const subs = kCombos(WB.multi.sub.slice().sort((a,b)=>a-b), g.subPick, 200);
+    const out=[];
+    for(const m of mains){
+      for(const s of subs){ out.push({main:m, sub:s}); if(out.length>=50) return out; }
+    }
+    return out;
+  }
+
+  function danCount(g){
+    g = g || GAMES[state.game];
+    const dn = WB.dan.dan.length, dg = WB.dan.drag.length;
+    const sd = WB.dan.sdan.length, sg = WB.dan.sdrag.length;
+    let c1 = 0, c2 = 0;
+    if(dn <= g.mainPick-1 && dn+dg >= g.mainPick) c1 = comb(dg, g.mainPick-dn);
+    if(g.subPick === 1) c2 = Math.max(0, sg);
+    else if(sd <= g.subPick-1 && sd+sg >= g.subPick) c2 = comb(sg, g.subPick-sd);
+    return {c1, c2, total: c1*c2};
+  }
+
+  function lockCount(posArr){
+    let cnt=1, any=false;
+    for(let i=0;i<5;i++){
+      const k = posArr[i].length;
+      if(k){ any=true; cnt *= k; } else cnt *= 10;
+    }
+    return any?cnt:0;
+  }
+
+  function renderWorkbench(){
+    const body = $("wbBody");
+    if(!body) return;
+    const g = GAMES[state.game];
+    if(renderWorkbench._game !== state.game){
+      renderWorkbench._game = state.game;
+      WB.multi = {main:[], sub:[], pos:[[],[],[],[],[]]};
+      WB.dan = {dan:[], drag:[], sdan:[], sdrag:[], pos:[[],[],[],[],[]]};
+      WB.quick.res = []; WB.smart.res = []; WB.smart.hint = "";
+      WB.disc.res = []; WB.disc.hint = ""; WB.detail = false;
+    }
+    const danTab = $("danTab");
+    if(danTab) danTab.textContent = g.digits ? "定位锁定" : "胆拖选号";
+    const hint = $("wbHint");
+    if(hint) hint.textContent = state.all.length ? ("已载入 "+state.all.length+" 期开奖数据参与统计 · 金额按 2.00 元/注") : "暂无可用于统计的开奖数据";
+    if(!state.all.length){
+      body.innerHTML = '<div class="empty">'+(state.fileMode
+        ? "当前以文件方式打开，数据接口不可用。请双击 start.bat 启动服务后访问 http://127.0.0.1:8848/ 再使用选号工作台。"
+        : "暂无可用于统计的开奖数据，请先在上方刷新数据。")+'</div>';
+      return;
+    }
+    let html;
+    if(WB.mode==="smart") html = viewSmart(g);
+    else if(WB.mode==="disc") html = viewDisc(g);
+    else if(WB.mode==="multi") html = viewMulti(g);
+    else if(WB.mode==="dan") html = viewDan(g);
+    else html = viewQuick(g);
+    body.innerHTML = html;
+  }
+
+  function viewQuick(g){
+    const st = WB.quick, h=[];
+    h.push('<div class="wb-block">');
+    h.push('<div class="wb-row"><span class="lb">快捷策略</span>');
+    ["hot","cold","rand"].forEach(v=>{
+      h.push('<button class="wb-tab'+(st.strategy===v?' active':'')+'" data-act="q-strategy" data-v="'+v+'">'+STRATEGY_LABEL[v]+'</button>');
+    });
+    h.push('</div>');
+    h.push('<div class="wb-row"><span class="lb">生成注数</span>');
+    [1,5,10].forEach(c=>{
+      h.push('<button class="wb-tab'+(st.count===c?' active':'')+'" data-act="q-count" data-v="'+c+'">'+c+' 注</button>');
+    });
+    h.push('<button class="btn primary" data-act="q-gen">生成号码</button>');
+    if(st.res.length) h.push('<button class="btn" data-act="q-copy">复制全部</button>');
+    h.push('</div>');
+    h.push('<div class="wb-tip">热号优先按近 '+Math.min(30,state.all.length)+' 期出现频次加权；冷号回补按当前遗漏期数与低频加权；均衡随机为等概率抽样。仅作随机组合，不构成预测依据。</div>');
+    h.push('</div>');
+    if(st.res.length){
+      h.push('<div class="kv"><span class="item">注数：<b>'+st.res.length+'</b></span>'
+        + '<span class="item">金额：<b>'+money(st.res.length)+' 元</b></span>'
+        + '<span class="item">策略：<b>'+STRATEGY_LABEL[st.strategy]+'</b></span></div>');
+      h.push('<div class="bets">');
+      st.res.forEach((b,i)=>{
+        h.push('<div class="bet"><span class="idx">'+(i+1)+'</span>'+ballsHTML(b.main,b.sub,g.digits)+'</div>');
+      });
+      h.push('</div>');
+    }else{
+      h.push('<div class="empty">选择策略与注数后点击「生成号码」。</div>');
+    }
+    return h.join("");
+  }
+
+  function viewSmart(g){
+    const ctx = buildCtx();
+    const hist = histMetrics(ctx);
+    const conds = resolveConditions(hist);
+    const refM = WB.smart.res.length ? WB.smart.res[0].m : null;
+    const h=[];
+    h.push('<div class="wb-block">');
+    h.push('<div class="wb-row"><span class="lb">生成注数</span><select class="sel" data-act="s-want">'
+      + [1,3,5,10].map(c=>'<option value="'+c+'"'+(WB.smart.want===c?' selected':'')+'>'+c+' 注</option>').join("")+'</select>');
+    h.push('<span class="lb">走势窗口</span><select class="sel" data-act="s-trendn">'
+      + [10,20,30,50].map(c=>'<option value="'+c+'"'+(WB.smart.trendN===c?' selected':'')+'>近 '+c+' 期</option>').join("")+'</select>');
+    h.push('<button class="btn primary" data-act="s-gen">生成推荐</button>');
+    if(WB.smart.res.length) h.push('<button class="btn" data-act="s-copy">复制全部</button>');
+    h.push('</div>');
+    h.push('<div class="wb-tip">9 项条件可独立开关；「自动」按近 100 期真实开奖号码的分位区间取值（和值、跨度等取 25%~75% 分位，三区比取累计覆盖 50% 的高频形态），「手动」可自行指定。生成后逐条回显实际值与目标值。</div>');
+    h.push('</div>');
+
+    h.push('<div style="overflow:auto"><table class="cond"><thead><tr>'
+      + '<th>启用</th><th>条件</th><th>取值方式</th><th>目标值</th><th>实际值</th><th>命中</th></tr></thead><tbody>');
+    conds.forEach(c=>{
+      const d = c.def;
+      const on = !!WB.smart.on[d.k];
+      const mode = WB.smart.mode[d.k] || "auto";
+      const man = WB.smart.manual[d.k] || {};
+      let goalCell;
+      if(d.special==="zone"){
+        if(mode==="auto"){
+          goalCell = '<span class="auto">'+c.goalText+'</span>';
+        }else{
+          const mz = WB.smart.manual["zone"] || {};
+          goalCell = [0,1,2].map(i=>'<input type="number" min="0" max="5" step="1" style="width:56px" data-act="sz" data-i="'+i+'" value="'+esc(mz["z"+i]==null?"":mz["z"+i])+'">').join(' <span class="off">:</span> ');
+        }
+      }else if(mode==="auto"){
+        goalCell = '<span class="auto">'+c.goalText+'</span> <span class="off">（近100期25%~75%分位）</span>';
+      }else{
+        goalCell = '<input type="number" step="'+d.step+'" style="width:70px" data-act="smin" data-k="'+d.k+'" value="'+esc(man.min==null?"":man.min)+'">'
+          + ' <span class="off">~</span> '
+          + '<input type="number" step="'+d.step+'" style="width:70px" data-act="smax" data-k="'+d.k+'" value="'+esc(man.max==null?"":man.max)+'">';
+      }
+      let actual = '<span class="off">—</span>';
+      let stat = '<span class="off">未启用</span>';
+      if(refM){
+        actual = condValueText(d, refM);
+        if(on) stat = c.test(refM) ? '<span class="hit">命中</span>' : '<span class="miss">未命中</span>';
+      }else if(on){
+        stat = '<span class="off">待生成</span>';
+      }
+      if(c.err) stat = '<span class="miss">参数有误</span>';
+      h.push('<tr>'
+        + '<td><input type="checkbox" data-act="son" data-k="'+d.k+'"'+(on?' checked':'')+'></td>'
+        + '<td class="cname">'+d.name+'</td>'
+        + '<td><select class="sel" data-act="smode" data-k="'+d.k+'">'
+          + '<option value="auto"'+(mode==="auto"?' selected':'')+'>自动</option>'
+          + '<option value="manual"'+(mode==="manual"?' selected':'')+'>手动</option></select></td>'
+        + '<td>'+goalCell+'</td><td>'+actual+'</td><td>'+stat+'</td></tr>');
+    });
+    h.push('</tbody></table></div>');
+
+    if(WB.smart.hint) h.push('<div class="wb-tip warn" style="margin-top:10px">'+esc(WB.smart.hint)+'</div>');
+
+    if(WB.smart.res.length){
+      const activeCount = conds.filter(c=>c.on).length;
+      h.push('<div class="kv" style="margin-top:12px"><span class="item">注数：<b>'+WB.smart.res.length+'</b></span>'
+        + '<span class="item">金额：<b>'+money(WB.smart.res.length)+' 元</b></span>'
+        + '<span class="item">启用条件：<b>'+activeCount+'</b> 项</span>'
+        + '<span class="item">全部条件：<b>命中</b></span></div>');
+      h.push('<div class="wb-tip">下表实际值为第 1 注号码的指标回显，其余各注均满足全部已启用条件。</div>');
+      h.push('<div class="bets">');
+      WB.smart.res.forEach((b,i)=>{
+        h.push('<div class="bet"><span class="idx">'+(i+1)+'</span>'+ballsHTML(b.main,b.sub,g.digits)+'</div>');
+      });
+      h.push('</div>');
+    }
+    return h.join("");
+  }
+
+  function viewDisc(g){
+    const ctx = buildCtx();
+    const hist = histMetrics(ctx);
+    const defs = discDefs();
+    const stat = {};
+    defs.forEach(d=>{ stat[d.k] = hist.map(m=>m[d.k]).filter(v=>typeof v==="number"&&isFinite(v)).sort((a,b)=>a-b); });
+    const bounds = discBounds(stat);
+    const h=[];
+    h.push('<div class="wb-block">');
+    h.push('<div class="wb-row"><span class="lb">离散档位</span><div class="seg-mini">'
+      + [["low","低离散（后 25%）"],["mid","中离散（中间 50%）"],["high","高离散（前 25%）"]].map(([v,t])=>
+          '<button class="'+(WB.disc.level===v?'on':'')+'" data-act="d-level" data-v="'+v+'">'+t+'</button>').join("")
+      + '</div></div>');
+    h.push('<div class="wb-row"><span class="lb">取值方式</span>'
+      + '<label class="hint"><input type="checkbox" data-act="d-manual"'+(WB.disc.useManual?' checked':'')+'> 手动指定三项指标上下限</label>'
+      + '<span class="lb">生成注数</span><select class="sel" data-act="d-want">'
+      + [1,3,5,10].map(c=>'<option value="'+c+'"'+(WB.disc.want===c?' selected':'')+'>'+c+' 注</option>').join("")+'</select>'
+      + '<button class="btn primary" data-act="d-gen">筛选生成</button>'
+      + (WB.disc.res.length?'<button class="btn" data-act="d-copy">复制全部</button>':'')
+      + '</div>');
+    h.push('<div class="wb-tip">'+(g.digits
+        ? '排列五按 5 位数字序列计算离散指标：标准差、不同数字个数、跨度（最大位−最小位），并标注是否含重复位。'
+        : '离散指标：离散系数 CV（号码标准差 ÷ 号码均值）、平均间距（升序相邻差均值）、跨度（最大号 − 最小号）。数值越小表示号码越集中。')
+      + '</div>');
+    h.push('</div>');
+
+    h.push('<div style="overflow:auto"><table class="cond"><thead><tr>'
+      + '<th>离散指标</th><th>含义</th><th>目标区间</th><th>历史区间参考（近100期）</th></tr></thead><tbody>');
+    defs.forEach(d=>{
+      const b = bounds[d.k];
+      const s = stat[d.k] || [];
+      const hmin = s.length ? Number(s[0]).toFixed(d.dec) : "—";
+      const hmax = s.length ? Number(s[s.length-1]).toFixed(d.dec) : "—";
+      let cell;
+      if(WB.disc.useManual){
+        const mm = WB.disc.manual[d.k] || {};
+        cell = '<input type="number" step="'+(d.dec?0.01:1)+'" style="width:74px" data-act="dmin" data-k="'+d.k+'" value="'+esc(mm.min==null?"":mm.min)+'">'
+          + ' <span class="off">~</span> '
+          + '<input type="number" step="'+(d.dec?0.01:1)+'" style="width:74px" data-act="dmax" data-k="'+d.k+'" value="'+esc(mm.max==null?"":mm.max)+'">';
+      }else{
+        cell = '<span class="auto">'+(b.lo==null?"−∞":Number(b.lo).toFixed(d.dec))+' ~ '+(b.hi==null?"+∞":Number(b.hi).toFixed(d.dec))+'</span>';
+      }
+      h.push('<tr><td class="cname">'+d.name+'</td><td class="off">'+d.desc+'</td><td>'+cell+'</td><td class="off">'+hmin+' ~ '+hmax+'</td></tr>');
+    });
+    h.push('</tbody></table></div>');
+
+    if(WB.disc.hint) h.push('<div class="wb-tip warn" style="margin-top:10px">'+esc(WB.disc.hint)+'</div>');
+
+    if(WB.disc.res.length){
+      h.push('<div class="kv" style="margin-top:12px"><span class="item">注数：<b>'+WB.disc.res.length+'</b></span>'
+        + '<span class="item">金额：<b>'+money(WB.disc.res.length)+' 元</b></span>'
+        + '<span class="item">档位：<b>'+(WB.disc.useManual?"手动指定":({low:"低离散",mid:"中离散",high:"高离散"})[WB.disc.level])+'</b></span></div>');
+      h.push('<div class="bets">');
+      WB.disc.res.forEach((b,i)=>{
+        const parts = defs.map(d=>d.name+' '+Number(b.m[d.k]).toFixed(d.dec)+'（分位 '+pctRank(stat[d.k], b.m[d.k])+'%）');
+        if(g.digits) parts.push(b.m.dup ? '含重复位' : '无重复位');
+        h.push('<div class="bet"><span class="idx">'+(i+1)+'</span>'+ballsHTML(b.main,b.sub,g.digits)
+          + '<span class="hint">'+esc(parts.join(" · "))+'</span></div>');
+      });
+      h.push('</div>');
+    }else{
+      h.push('<div class="empty">选择档位或手动填写区间后点击「筛选生成」。</div>');
+    }
+    return h.join("");
+  }
+
+  function viewMulti(g){
+    const h=[];
+    h.push('<div class="wb-block">');
+    if(g.digits){
+      h.push('<div class="wb-tip">排列五每注为 5 位独立数字，按位选择：勾选的数字参与组合，未勾选的位视为 0-9 全包（10 种），注数按各位置选择数连乘。</div>');
+      for(let i=0;i<5;i++){
+        h.push('<div class="zone-line"><span class="lb">'+POS_NAMES[i]+'</span><span class="hint">已选 '+WB.multi.pos[i].length+' 个</span></div>');
+        h.push('<div class="pool pos">');
+        for(let n=0;n<=9;n++){
+          const on = WB.multi.pos[i].indexOf(n)>=0;
+          h.push('<button class="pk'+(on?' on':'')+'" data-act="m-pos" data-p="'+i+'" data-n="'+n+'">'+n+'</button>');
+        }
+        h.push('</div>');
+      }
+    }else{
+      const gz=[[],[],[]];
+      mainPool().forEach(n=>{ gz[zoneOf(n)].push(n); });
+      h.push('<div class="wb-tip">'+g.mainLabel+'选 '+g.mainPick+' 个，'+g.subLabel+'选 '+g.subPick+' 个；勾选多于规定个数即为复式，注数按组合公式计算。</div>');
+      for(let z=0;z<3;z++){
+        h.push('<div class="zone-line"><span class="lb">'+zoneTag(z)+'</span></div>');
+        h.push('<div class="pool">'+gz[z].map(n=>'<button class="pk'+(WB.multi.main.indexOf(n)>=0?' on':'')+'" data-act="m-main" data-n="'+n+'">'+pad2(n)+'</button>').join("")+'</div>');
+      }
+      h.push('<div class="zone-line"><span class="lb">'+g.subLabel+'</span></div>');
+      h.push('<div class="pool">'+ballPool().map(n=>'<button class="pk'+(WB.multi.sub.indexOf(n)>=0?' on':'')+'" data-act="m-sub" data-n="'+n+'">'+pad2(n)+'</button>').join("")+'</div>');
+    }
+    h.push('<div class="wb-row" style="margin-top:12px"><button class="btn" data-act="m-clear">清空选择</button>'
+      + (multiCount(g)?'<button class="btn" data-act="m-detail">'+(WB.detail?"收起明细":"展开前 50 注明细")+'</button>':'')
+      + (multiCount(g)?'<button class="btn" data-act="m-copy">复制前 50 注</button>':'')
+      + '</div>');
+    h.push('</div>');
+
+    const cnt = multiCount(g);
+    h.push('<div class="kv">'
+      + '<span class="item">'+(g.digits?("各位置选择："+WB.multi.pos.map(a=>a.length?a.length+" 选":'全包').join(" / ")):("主区已选 <b>"+WB.multi.main.length+"</b> 个 · 副区已选 <b>"+WB.multi.sub.length+"</b> 个"))+'</span>'
+      + '<span class="item">注数：<b>'+cnt+'</b></span>'
+      + '<span class="item">金额：<b>'+money(cnt)+' 元</b></span></div>');
+    if(!g.digits){
+      const c1 = comb(WB.multi.main.length, g.mainPick), c2 = comb(WB.multi.sub.length, g.subPick);
+      h.push('<div class="wb-tip">计算式：C('+WB.multi.main.length+','+g.mainPick+') × C('+WB.multi.sub.length+','+g.subPick+') = '+c1+' × '+c2+' = '+(c1*c2)+' 注 × 2.00 元 = '+(c1*c2*BET_PRICE).toFixed(2)+' 元</div>');
+      if(c1===0) h.push('<div class="wb-tip warn">'+g.mainLabel+'至少需选满 '+g.mainPick+' 个号码。</div>');
+      if(c2===0) h.push('<div class="wb-tip warn">'+g.subLabel+'至少需选满 '+g.subPick+' 个号码。</div>');
+    }else if(cnt===0){
+      h.push('<div class="wb-tip warn">请至少选择一位数字。</div>');
+    }
+    if(WB.detail && cnt){
+      const list = multiBets(g);
+      h.push('<div class="wb-tip">以下为前 '+list.length+' 注明细'+(cnt>list.length?("（共 "+cnt+" 注，仅展示前 "+list.length+" 注）"):"")+'：</div>');
+      h.push('<div class="bets">');
+      list.forEach((b,i)=>{ h.push('<div class="bet"><span class="idx">'+(i+1)+'</span>'+ballsHTML(b.main,b.sub,g.digits)+'</div>'); });
+      h.push('</div>');
+    }
+    return h.join("");
+  }
+
+  function viewDan(g){
+    if(g.digits) return viewLock(g);
+    const h=[];
+    const danMax = g.mainPick-1;
+    const subDanMax = g.subPick-1;
+    h.push('<div class="wb-block">');
+    h.push('<div class="wb-tip">号码按钮点击循环切换：<b>未选 → 胆码（红）→ 拖码（绿）→ 未选</b>。'
+      + g.mainLabel+'胆码最多 '+danMax+' 个，'+g.subLabel+'胆码最多 '+subDanMax+' 个；胆码与拖码自动互斥去重。</div>');
+    const gz=[[],[],[]];
+    mainPool().forEach(n=>{ gz[zoneOf(n)].push(n); });
+    for(let z=0;z<3;z++){
+      h.push('<div class="zone-line"><span class="lb">'+zoneTag(z)+'</span></div>');
+      h.push('<div class="pool">'+gz[z].map(n=>{
+        let cls="pk";
+        if(WB.dan.dan.indexOf(n)>=0) cls+=" on dan";
+        else if(WB.dan.drag.indexOf(n)>=0) cls+=" on drag";
+        return '<button class="'+cls+'" data-act="x-main" data-n="'+n+'">'+pad2(n)+'</button>';
+      }).join("")+'</div>');
+    }
+    h.push('<div class="zone-line"><span class="lb">'+g.subLabel+'</span></div>');
+    h.push('<div class="pool">'+ballPool().map(n=>{
+      let cls="pk";
+      if(WB.dan.sdan.indexOf(n)>=0) cls+=" on dan";
+      else if(WB.dan.sdrag.indexOf(n)>=0) cls+=" on drag";
+      return '<button class="'+cls+'" data-act="x-sub" data-n="'+n+'">'+pad2(n)+'</button>';
+    }).join("")+'</div>');
+    h.push('<div class="wb-row" style="margin-top:12px"><button class="btn" data-act="x-clear">清空选择</button>'
+      + (danCount(g).total?'<button class="btn" data-act="x-copy">复制全部注数</button>':'')+'</div>');
+    h.push('</div>');
+
+    const dn=WB.dan.dan.length, dg=WB.dan.drag.length, sd=WB.dan.sdan.length, sg=WB.dan.sdrag.length;
+    const c = danCount(g);
+    h.push('<div class="kv">'
+      + '<span class="item">'+g.mainLabel+' 胆 <b>'+dn+'</b> / 拖 <b>'+dg+'</b></span>'
+      + '<span class="item">'+g.subLabel+' 胆 <b>'+sd+'</b> / 拖 <b>'+sg+'</b></span>'
+      + '<span class="item">注数：<b>'+c.total+'</b></span>'
+      + '<span class="item">金额：<b>'+money(c.total)+' 元</b></span></div>');
+    h.push('<div class="wb-tip">计算式：'+g.mainLabel+' C('+dg+','+(g.mainPick-dn)+') = '+c.c1
+      + ' × '+g.subLabel+' '+(g.subPick===1?sg+' 个候选':('C('+sg+','+(g.subPick-sd)+') = '+c.c2))
+      + ' = '+c.total+' 注 × 2.00 元 = '+money(c.total)+' 元</div>');
+    if(dn>danMax) h.push('<div class="wb-tip warn">'+g.mainLabel+'胆码最多 '+danMax+' 个，当前 '+dn+' 个。</div>');
+    else if(dn+dg<g.mainPick) h.push('<div class="wb-tip warn">'+g.mainLabel+'胆码+拖码至少需 '+g.mainPick+' 个，当前 '+(dn+dg)+' 个。</div>');
+    if(g.subPick===1 && sg===0) h.push('<div class="wb-tip warn">请至少选择 1 个'+g.subLabel+'拖码。</div>');
+    else if(g.subPick>1 && sd>subDanMax) h.push('<div class="wb-tip warn">'+g.subLabel+'胆码最多 '+subDanMax+' 个。</div>');
+    else if(g.subPick>1 && sd+sg<g.subPick) h.push('<div class="wb-tip warn">'+g.subLabel+'胆码+拖码至少需 '+g.subPick+' 个。</div>');
+
+    if(c.total){
+      const mains = kCombos(WB.dan.drag.slice().sort((a,b)=>a-b), g.mainPick-dn, 200).map(m=>WB.dan.dan.slice().sort((a,b)=>a-b).concat(m).sort((a,b)=>a-b));
+      const subs = g.subPick===1 ? WB.dan.sdrag.slice().sort((a,b)=>a-b).map(n=>[n]) : kCombos(WB.dan.sdrag.slice().sort((a,b)=>a-b), g.subPick-sd, 200).map(s=>WB.dan.sdan.slice().concat(s).sort((a,b)=>a-b));
+      const list=[];
+      for(const m of mains){ for(const s of subs){ list.push({main:m, sub:s}); if(list.length>=50) break; } if(list.length>=50) break; }
+      h.push('<div class="wb-tip">以下为前 '+list.length+' 注明细'+(c.total>list.length?("（共 "+c.total+" 注，仅展示前 "+list.length+" 注）"):"")+'：</div>');
+      h.push('<div class="bets">');
+      list.forEach((b,i)=>{ h.push('<div class="bet"><span class="idx">'+(i+1)+'</span>'+ballsHTML(b.main,b.sub,false)+'</div>'); });
+      h.push('</div>');
+    }
+    return h.join("");
+  }
+
+  function viewLock(g){
+    const h=[];
+    h.push('<div class="wb-block">');
+    h.push('<div class="wb-tip">排列五不支持胆拖，改为「定位锁定」：点选某位的数字即锁定该位，未选择的位视为 0-9 全包（随机/复式）。注数按各位置选择数连乘。</div>');
+    for(let i=0;i<5;i++){
+      h.push('<div class="zone-line"><span class="lb">'+POS_NAMES[i]+'</span><span class="hint">'+(WB.dan.pos[i].length?("锁定 "+WB.dan.pos[i].length+" 个数字"):"未锁定（0-9 全包）")+'</span></div>');
+      h.push('<div class="pool pos">'+[0,1,2,3,4,5,6,7,8,9].map(n=>{
+        const on = WB.dan.pos[i].indexOf(n)>=0;
+        return '<button class="pk'+(on?' on lock':'')+'" data-act="x-pos" data-p="'+i+'" data-n="'+n+'">'+n+'</button>';
+      }).join("")+'</div>');
+    }
+    h.push('<div class="wb-row" style="margin-top:12px"><button class="btn" data-act="x-clear">清空锁定</button>'
+      + (lockCount(WB.dan.pos)?'<button class="btn" data-act="x-copy">复制前 50 注</button>':'')+'</div>');
+    h.push('</div>');
+    const cnt = lockCount(WB.dan.pos);
+    h.push('<div class="kv"><span class="item">锁定情况：<b>'+WB.dan.pos.map((a,i)=>POS_NAMES[i]+(a.length?a.length+"选":'全包')).join(" / ")+'</b></span>'
+      + '<span class="item">注数：<b>'+cnt+'</b></span>'
+      + '<span class="item">金额：<b>'+money(cnt)+' 元</b></span></div>');
+    h.push('<div class="wb-tip">计算式：'+WB.dan.pos.map(a=>a.length?a.length:10).join(" × ")+' = '+cnt+' 注 × 2.00 元 = '+money(cnt)+' 元</div>');
+    if(!cnt) h.push('<div class="wb-tip warn">请至少锁定一位数字。</div>');
+    if(cnt){
+      const lists = WB.dan.pos.map(a=>a.length?a.slice().sort((x,y)=>x-y):[0,1,2,3,4,5,6,7,8,9]);
+      const out=[];
+      const rec=(i,cur)=>{
+        if(out.length>=50) return;
+        if(i===5){ out.push(cur.slice()); return; }
+        for(const v of lists[i]){ cur.push(v); rec(i+1,cur); cur.pop(); if(out.length>=50) return; }
+      };
+      rec(0,[]);
+      h.push('<div class="wb-tip">以下为前 '+out.length+' 注明细'+(cnt>out.length?("（共 "+cnt+" 注，仅展示前 "+out.length+" 注）"):"")+'：</div>');
+      h.push('<div class="bets">');
+      out.forEach((a,i)=>{ h.push('<div class="bet"><span class="idx">'+(i+1)+'</span>'+ballsHTML(a,[],true)+'</div>'); });
+      h.push('</div>');
+    }
+    return h.join("");
+  }
+
+  /* ================= 选号工作台：交互 ================= */
+  function wbBind(){
+    const tabs = $("wbTabs"), body = $("wbBody");
+    if(!tabs || !body) return;
+
+    tabs.addEventListener("click", (ev)=>{
+      const btn = ev.target.closest(".wb-tab");
+      if(!btn) return;
+      const m = btn.getAttribute("data-mode");
+      if(!m) return;
+      WB.mode = m;
+      Array.prototype.forEach.call(tabs.querySelectorAll(".wb-tab"), b=>b.classList.toggle("active", b===btn));
+      renderWorkbench();
+    });
+
+    body.addEventListener("click", (ev)=>{
+      const el = ev.target.closest("[data-act]");
+      if(!el || el.tagName==="INPUT" || el.tagName==="SELECT") return;
+      const act = el.getAttribute("data-act");
+      const n = parseInt(el.getAttribute("data-n"),10);
+      const p = parseInt(el.getAttribute("data-p"),10);
+      const g = GAMES[state.game];
+      switch(act){
+        case "q-strategy":
+          WB.quick.strategy = el.getAttribute("data-v"); WB.quick.res = []; break;
+        case "q-count":
+          WB.quick.count = parseInt(el.getAttribute("data-v"),10)||5; break;
+        case "q-gen": genQuick(); break;
+        case "q-copy":
+          if(WB.quick.res.length) copyText(betsText(WB.quick.res, g.digits)); break;
+        case "s-gen": genSmart(); break;
+        case "s-copy":
+          if(WB.smart.res.length) copyText(betsText(WB.smart.res, g.digits)); break;
+        case "d-level":
+          WB.disc.level = el.getAttribute("data-v"); WB.disc.res = []; WB.disc.hint=""; break;
+        case "d-gen": genDisc(); break;
+        case "d-copy":
+          if(WB.disc.res.length) copyText(betsText(WB.disc.res, g.digits)); break;
+        case "m-main": arrToggle(WB.multi.main, n); WB.detail=false; break;
+        case "m-sub": arrToggle(WB.multi.sub, n); WB.detail=false; break;
+        case "m-pos": arrToggle(WB.multi.pos[p], n); WB.detail=false; break;
+        case "m-clear":
+          WB.multi = {main:[], sub:[], pos:[[],[],[],[],[]]}; WB.detail=false; break;
+        case "m-detail": WB.detail = !WB.detail; break;
+        case "m-copy":
+          if(multiCount(g)) copyText(betsText(multiBets(g), g.digits)); break;
+        case "x-main": cycleTri(WB.dan.dan, WB.dan.drag, n, g.mainPick-1); break;
+        case "x-sub": cycleTri(WB.dan.sdan, WB.dan.sdrag, n, g.subPick-1); break;
+        case "x-pos": arrToggle(WB.dan.pos[p], n); break;
+        case "x-clear":
+          WB.dan = {dan:[], drag:[], sdan:[], sdrag:[], pos:[[],[],[],[],[]]}; break;
+        case "x-copy":
+          if(g.digits){ if(lockCount(WB.dan.pos)) copyText(betsText(lockBets(), true)); }
+          else if(danCount(g).total) copyText(betsText(danBets(g), false));
+          break;
+        default: return;
+      }
+      renderWorkbench();
+    });
+
+    body.addEventListener("change", (ev)=>{
+      const el = ev.target.closest("[data-act]");
+      if(!el) return;
+      const act = el.getAttribute("data-act");
+      const k = el.getAttribute("data-k");
+      if(act==="s-want"){ WB.smart.want = parseInt(el.value,10)||5; }
+      else if(act==="s-trendn"){ WB.smart.trendN = parseInt(el.value,10)||30; }
+      else if(act==="d-want"){ WB.disc.want = parseInt(el.value,10)||5; }
+      else if(act==="son"){ WB.smart.on[k] = el.checked?1:0; }
+      else if(act==="smode"){ WB.smart.mode[k] = el.value; }
+      else if(act==="d-manual"){ WB.disc.useManual = el.checked; WB.disc.res=[]; WB.disc.hint=""; }
+      else return;
+      renderWorkbench();
+    });
+
+    body.addEventListener("input", (ev)=>{
+      const el = ev.target.closest("[data-act]");
+      if(!el) return;
+      const act = el.getAttribute("data-act");
+      const k = el.getAttribute("data-k");
+      if(act==="smin" || act==="smax"){
+        WB.smart.manual[k] = WB.smart.manual[k] || {};
+        WB.smart.manual[k][act==="smin"?"min":"max"] = el.value;
+      }else if(act==="sz"){
+        WB.smart.manual["zone"] = WB.smart.manual["zone"] || {};
+        WB.smart.manual["zone"]["z"+el.getAttribute("data-i")] = el.value;
+      }else if(act==="dmin" || act==="dmax"){
+        WB.disc.manual[k] = WB.disc.manual[k] || {};
+        WB.disc.manual[k][act==="dmin"?"min":"max"] = el.value;
+      }
+    });
+  }
+
+  function cycleTri(dan, drag, n, danMax){
+    const inDan = dan.indexOf(n), inDrag = drag.indexOf(n);
+    if(inDan>=0){ dan.splice(inDan,1); return; }
+    if(inDrag>=0){
+      drag.splice(inDrag,1);
+      if(dan.length < danMax) dan.push(n);
+      return;
+    }
+    if(dan.length < danMax){ dan.push(n); return; }
+    drag.push(n);
+  }
+
+  function lockBets(){
+    const lists = WB.dan.pos.map(a=>a.length?a.slice().sort((x,y)=>x-y):[0,1,2,3,4,5,6,7,8,9]);
+    const out=[];
+    const rec=(i,cur)=>{
+      if(out.length>=50) return;
+      if(i===5){ out.push({main:cur.slice(), sub:[]}); return; }
+      for(const v of lists[i]){ cur.push(v); rec(i+1,cur); cur.pop(); if(out.length>=50) return; }
+    };
+    rec(0,[]);
+    return out;
+  }
+
+  function danBets(g){
+    const dn = WB.dan.dan.length;
+    const base = WB.dan.dan.slice().sort((a,b)=>a-b);
+    const mains = kCombos(WB.dan.drag.slice().sort((a,b)=>a-b), g.mainPick-dn, 200)
+      .map(m=>base.concat(m).sort((a,b)=>a-b));
+    const subs = g.subPick===1
+      ? WB.dan.sdrag.slice().sort((a,b)=>a-b).map(n=>[n])
+      : kCombos(WB.dan.sdrag.slice().sort((a,b)=>a-b), g.subPick-WB.dan.sdan.length, 200)
+          .map(s=>WB.dan.sdan.slice().concat(s).sort((a,b)=>a-b));
+    const out=[];
+    for(const m of mains){
+      for(const s of subs){ out.push({main:m, sub:s}); if(out.length>=50) return out; }
+    }
+    return out;
+  }
+
+  /* ================= 启动 ================= */
+  if(state.fileMode){
+    const warn = $("fileWarn");
+    if(warn){
+      const E = window.__EMBEDDED__ || {};
+      const D = E.data || {};
+      warn.className = "env-warn show";
+      warn.innerHTML = "<b>离线版</b>：开奖数据已内嵌在本页面，打开即自动联网更新最新开奖，无网络时使用本机已有的历史数据。<br>"
+        + "数据截至 <b>" + (E.updatedAtText || "—") + "</b>，内含 "
+        + (D.dlt ? D.dlt.length : 0) + " 期大乐透 / "
+        + (D.ssq ? D.ssq.length : 0) + " 期双色球 / "
+        + (D.pl5 ? D.pl5.length : 0) + " 期排列五。"
+        + "刷新按钮在本页单独打开时无效，页面始终使用内嵌数据；如需更新到期最新，请在电脑上使用联网版或重新获取离线文件。";
+    }
+  }
+  wbBind();
+  load("dlt", false);
+})();
+</script>
+</body>
+</html>

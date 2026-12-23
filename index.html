@@ -438,6 +438,7 @@
         <button class="wb-tab" data-mode="multi">复式选号</button>
         <button class="wb-tab" data-mode="dan" id="danTab">胆拖选号</button>
         <button class="wb-tab" data-mode="cross">跨彩种对比</button>
+        <button class="wb-tab" data-mode="agg">智能汇总</button>
       </div>
       <span class="spacer"></span>
       <span class="hint" id="wbHint">金额按 2.00 元/注计算</span>
@@ -2437,6 +2438,7 @@
       WB.quick.res = []; WB.smart.res = []; WB.smart.hint = "";
       WB.disc.res = []; WB.disc.hint = ""; WB.detail = false;
       WB.cross.res = []; WB.cross.hint = "";
+      WB.agg.res = [];
     }
     const danTab = $("danTab");
     if(danTab) danTab.textContent = g.digits ? "定位锁定" : "胆拖选号";
@@ -2451,9 +2453,10 @@
     let html;
     if(WB.mode==="smart") html = viewSmart(g);
     else if(WB.mode==="cross") html = viewCross(g);
+    else if(WB.mode==="agg") html = viewAgg(g);
     else if(WB.mode==="disc") html = viewDisc(g);
-    else if(WB.mode==="multi") html = viewMulti(g);
-    else if(WB.mode==="dan") html = viewDan(g);
+    else if(WB.mode==="multi") html = smartCtrlHTML("m") + viewMulti(g);
+    else if(WB.mode==="dan") html = smartCtrlHTML("x") + viewDan(g);
     else html = viewQuick(g);
     body.innerHTML = html;
     try{
@@ -3035,6 +3038,538 @@
     return h.join("");
   }
 
+  /* ================= 选号工作台：智能选号（复式 / 胆拖 / 定位锁定） ================= */
+  const SMART_STRAT_LABEL = {hot:"热号优先", cold:"冷号回补", bal:"均衡分布"};
+  const SMART_LEVEL = [["low","轻（少加 1 个号）"],["mid","中（默认）"],["high","重（多加 2 个号）"]];
+
+  function smartCtrlHTML(prefix){
+    const cfg = prefix === "m" ? WB.multiCfg : WB.danCfg;
+    const act = prefix === "m" ? "m-smart" : "x-smart";
+    const sAct = prefix === "m" ? "m-strat" : "x-strat";
+    const lAct = prefix === "m" ? "m-level" : "x-level";
+    let html = '<div class="wb-row"><span class="lb">智能选号</span>'
+      + '<select class="sel" data-act="' + sAct + '">'
+      + Object.keys(SMART_STRAT_LABEL).map(function(k){
+          return '<option value="' + k + '"' + (cfg.strategy === k ? ' selected' : '') + '>' + SMART_STRAT_LABEL[k] + '</option>';
+        }).join("")
+      + '</select>'
+      + '<select class="sel" data-act="' + lAct + '">'
+      + SMART_LEVEL.map(function(o){
+          return '<option value="' + o[0] + '"' + (cfg.level === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+        }).join("")
+      + '</select>'
+      + '<button class="btn primary" data-act="' + act + '">智能填充</button>'
+      + '<span class="hint">按近 N 期频率自动填充选号池，填充后可手动微调</span></div>';
+    return html;
+  }
+
+  function smartRank(ctx, strategy, isSub, poolArg){
+    const pool = (poolArg && poolArg.length) ? poolArg : (isSub ? ballPool() : mainPool());
+    const rows = pool.map(function(n){
+      let w;
+      const f = ctx.freq[n] || 0, o = ctx.omit[n] || 0;
+      if(strategy === "cold") w = weightFor(n, ctx, "cold");
+      else if(strategy === "bal") w = f * 1.0 + (ctx.prev && ctx.prev.indexOf(n) >= 0 ? 0.8 : 0) - o * 0.05;
+      else w = weightFor(n, ctx, "hot");
+      return {n: n, w: w, z: isSub ? 0 : zoneOf(n)};
+    });
+    rows.sort(function(a, b){ return b.w - a.w || a.n - b.n; });
+    return rows;
+  }
+
+  function smartChoose(ctx, strategy, isSub, k, poolArg){
+    const rows = smartRank(ctx, strategy, isSub, poolArg);
+    let out = [];
+    if(strategy === "bal" && !isSub && !isPL()){
+      const zs = [[], [], []];
+      rows.forEach(function(r){ zs[r.z].push(r.n); });
+      const cnt = [0, 0, 0];
+      while(out.length < k){
+        let best = -1;
+        for(let z = 0; z < 3; z++){
+          if(!zs[z].length) continue;
+          if(best < 0 || cnt[z] < cnt[best]) best = z;
+        }
+        if(best < 0) break;
+        out.push(zs[best].shift());
+        cnt[best]++;
+      }
+    }else{
+      const pool2 = rows.slice();
+      while(out.length < k && pool2.length){
+        let tot = 0;
+        pool2.forEach(function(r){ tot += Math.max(0.0001, r.w || 0); });
+        let x = Math.random() * tot, pick = pool2.length - 1;
+        for(let i = 0; i < pool2.length; i++){
+          x -= Math.max(0.0001, pool2[i].w || 0);
+          if(x <= 0){ pick = i; break; }
+        }
+        out.push(pool2.splice(pick, 1)[0].n);
+      }
+      out.sort(function(a, b){ return a - b; });
+    }
+    out.sort(function(a, b){ return a - b; });
+    return out;
+  }
+
+  function smartFillMulti(g){
+    const ctx = buildCtx(), cfg = WB.multiCfg, lv = cfg.level;
+    if(g.digits){
+      const k = lv === "low" ? 1 : (lv === "high" ? 3 : 2);
+      WB.multi.pos = [0, 1, 2, 3, 4].map(function(){ return smartChoose(ctx, cfg.strategy, false, k, [0,1,2,3,4,5,6,7,8,9]); });
+      WB.multi.main = []; WB.multi.sub = [];
+    }else{
+      const addM = lv === "low" ? 1 : (lv === "high" ? 3 : 2);
+      const addS = lv === "low" ? 0 : (lv === "high" ? 2 : 1);
+      WB.multi.main = smartChoose(ctx, cfg.strategy, false, Math.min(mainPool().length, g.mainPick + addM));
+      WB.multi.sub = smartChoose(ctx, cfg.strategy, true, Math.min(ballPool().length, g.subPick + addS));
+      WB.multi.pos = [[], [], [], [], []];
+    }
+    WB.multi.smart = true;
+    WB.detail = false;
+  }
+
+  function smartFillDan(g){
+    const ctx = buildCtx(), cfg = WB.danCfg, lv = cfg.level;
+    if(g.digits){
+      const k = lv === "low" ? 1 : (lv === "high" ? 3 : 2);
+      WB.dan.pos = [0, 1, 2, 3, 4].map(function(){ return smartChoose(ctx, cfg.strategy, false, k, [0,1,2,3,4,5,6,7,8,9]); });
+      WB.dan.dan = []; WB.dan.drag = []; WB.dan.sdan = []; WB.dan.sdrag = [];
+    }else{
+      const danK = Math.max(1, Math.min(g.mainPick - 1, lv === "low" ? 1 : (lv === "high" ? 3 : 2)));
+      const head = smartChoose(ctx, cfg.strategy, false, Math.min(mainPool().length, g.mainPick + (lv === "high" ? 4 : 3)));
+      WB.dan.dan = head.slice(0, danK).sort(function(a, b){ return a - b; });
+      WB.dan.drag = head.slice(danK).sort(function(a, b){ return a - b; });
+      const subK = Math.min(ballPool().length, g.subPick === 1 ? 3 : (g.subPick + 1));
+      const subHead = smartChoose(ctx, cfg.strategy, true, subK);
+      if(g.subPick === 1){
+        WB.dan.sdan = []; WB.dan.sdrag = subHead;
+      }else{
+        const sd = Math.max(0, Math.min(g.subPick - 1, Math.min(1, subHead.length - 1)));
+        WB.dan.sdan = subHead.slice(0, sd);
+        WB.dan.sdrag = subHead.slice(sd);
+      }
+      WB.dan.pos = [[], [], [], [], []];
+    }
+    WB.dan.smart = true;
+    WB.detail = false;
+  }
+
+  /* ================= 选号工作台：智能选号结果汇总与频率推荐 ================= */
+  const AGG_SRC_ORDER = ["quick", "smart", "disc", "cross", "multi", "dan"];
+
+  function aggSourceList(g){
+    const list = [];
+    if(WB.quick.res.length) list.push({key:"quick", label:"快捷策略", bets:WB.quick.res, note:""});
+    if(WB.smart.res.length) list.push({key:"smart", label:"智能推荐", bets:WB.smart.res, note:""});
+    if(WB.disc.res.length) list.push({key:"disc", label:"离散型筛选", bets:WB.disc.res, note:""});
+    if(!g.digits && WB.cross.res.length) list.push({key:"cross", label:"跨彩种对比", bets:WB.cross.res, note:""});
+    if(WB.multi.smart && multiCount(g)){
+      list.push({key:"multi", label:g.digits ? "定位复式（智能）" : "复式选号（智能）", bets:multiBets(g),
+        note:"展开前 " + Math.min(multiCount(g), 50) + " 注"});
+    }
+    if(WB.dan.smart && (g.digits ? lockCount(WB.dan.pos) : danCount(g).total)){
+      list.push({key:"dan", label:g.digits ? "定位锁定（智能）" : "胆拖选号（智能）",
+        bets:g.digits ? lockBets() : danBets(g),
+        note:"展开前 " + Math.min(g.digits ? lockCount(WB.dan.pos) : danCount(g).total, 50) + " 注"});
+    }
+    return list;
+  }
+
+  function aggCount(g, list){
+    const main = {}, sub = {};
+    const posFreq = [[], [], [], [], []];
+    for(let i = 0; i < 5; i++) posFreq[i] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let bets = 0;
+    list.forEach(function(src){
+      src.bets.forEach(function(b){
+        if(!b || !b.main || !b.main.length) return;
+        bets++;
+        b.main.forEach(function(n, idx){
+          n = Number(n);
+          main[n] = (main[n] || 0) + 1;
+          if(g.digits && idx < 5) posFreq[idx][n] = (posFreq[idx][n] || 0) + 1;
+        });
+        (b.sub || []).forEach(function(n){ n = Number(n); sub[n] = (sub[n] || 0) + 1; });
+      });
+    });
+    return {main:main, sub:sub, posFreq:posFreq, bets:bets};
+  }
+
+  function aggRankMain(g, cnt){
+    const lo = g.digits ? 0 : g.mainMin, hi = g.digits ? 9 : g.mainMax;
+    const rows = [];
+    for(let n = lo; n <= hi; n++) rows.push({n:n, c:cnt[n] || 0, z:zoneOf(n)});
+    rows.sort(function(a, b){ return b.c - a.c || a.n - b.n; });
+    return rows;
+  }
+
+  function aggSubByFreq(g, cnt, need, desc){
+    const rows = ballPool().map(function(n){ return {n:n, c:cnt.sub[n] || 0}; });
+    rows.sort(function(a, b){ return desc ? (b.c - a.c || a.n - b.n) : (a.c - b.c || a.n - b.n); });
+    return rows.slice(0, need).map(function(r){ return r.n; }).sort(function(a, b){ return a - b; });
+  }
+
+  function aggBaseOptions(g, list, cnt){
+    const opts = [];
+    const need = g.digits ? 5 : g.mainPick;
+    const rank = aggRankMain(g, cnt.main);
+    if(g.digits){
+      const top1 = [0, 1, 2, 3, 4].map(function(i){
+        const arr = [];
+        for(let d = 0; d <= 9; d++) arr.push({d:d, c:(cnt.posFreq[i] || [])[d] || 0});
+        arr.sort(function(a, b){ return b.c - a.c || a.d - b.d; });
+        return arr[0].d;
+      });
+      opts.push({v:"pos1", label:"每位最高频 1 个", bet:{main:top1, sub:[]}});
+      list.forEach(function(src){
+        if(src.bets.length) opts.push({v:"src:" + src.key, label:src.label + " 首注",
+          bet:{main:src.bets[0].main.slice(), sub:[]}});
+      });
+      return opts;
+    }
+    opts.push({v:"freq", label:"频率最高 " + need + " 码", bet:{
+      main: rank.slice(0, need).map(function(r){ return r.n; }).sort(function(a, b){ return a - b; }),
+      sub: g.digits ? [] : aggSubByFreq(g, cnt, g.subPick, true)}});
+    opts.push({v:"lowfreq", label:"频率最低 " + need + " 码", bet:{
+      main: rank.slice(-need).map(function(r){ return r.n; }).sort(function(a, b){ return a - b; }),
+      sub: g.digits ? [] : aggSubByFreq(g, cnt, g.subPick, false)}});
+    list.forEach(function(src){
+      if(src.bets.length) opts.push({v:"src:" + src.key, label:src.label + " 首注",
+        bet:{main:src.bets[0].main.slice(), sub:(src.bets[0].sub || []).slice()}});
+    });
+    return opts;
+  }
+
+  function structNote(g, nums, sub){
+    if(!nums || !nums.length) return "";
+    const m = metrics(nums, null);
+    const parts = [];
+    if(g.digits){
+      parts.push("和值 " + m.sum);
+      parts.push("跨度 " + m.span);
+      parts.push("大数 " + m.big + "/5");
+      parts.push(m.dup ? "含重复数字" : "无重复");
+      if(m.cons) parts.push("邻位连号 " + m.cons + " 对");
+    }else{
+      parts.push("大号 " + m.big + " / 小号 " + (nums.length - m.big));
+      const broken = [];
+      if(!m.zones[0]) broken.push("断一区");
+      if(!m.zones[1]) broken.push("断二区");
+      if(!m.zones[2]) broken.push("断三区");
+      parts.push("三区比 " + m.zones.join(":") + (broken.length ? ("（" + broken.join("、") + "）") : ""));
+      parts.push("奇偶 " + m.odd + ":" + (nums.length - m.odd));
+      parts.push("质数 " + m.prime + " 个");
+      parts.push("和值 " + m.sum + " · 跨度 " + m.span);
+      if(m.cons) parts.push("连号 " + m.cons + " 组");
+    }
+    return parts.join(" · ");
+  }
+
+  function aggVariants(g, cnt, baseBet){
+    const cm = cnt.main;
+    const out = [];
+    if(g.digits){
+      const ranks = [0, 1, 2, 3, 4].map(function(i){
+        const arr = [];
+        for(let d = 0; d <= 9; d++) arr.push({d:d, c:(cnt.posFreq[i] || [])[d] || 0});
+        arr.sort(function(a, b){ return b.c - a.c || a.d - b.d; });
+        return arr;
+      });
+      const top1 = ranks.map(function(r){ return r[0].d; });
+      const top2 = ranks.map(function(r){ return r[1] ? r[1].d : r[0].d; });
+      out.push({name:"基准（每位最高频 1 个）", bets:[{main:top1.slice(), sub:[]}], main:top1,
+        note:"每位取汇总频率第一的数字"});
+      const lowPos = [0, 1, 2, 3, 4].slice().sort(function(a, b){
+        return (cnt.posFreq[a][top1[a]] || 0) - (cnt.posFreq[b][top1[b]] || 0) || a - b; });
+      const d1 = lowPos[0], drop1 = top1.slice(); drop1[d1] = top2[d1];
+      out.push({name:"减一（" + POS_NAMES[d1] + " 由 " + pad2(top1[d1]) + " 换成 " + pad2(top2[d1]) + "）",
+        bets:[{main:drop1.slice(), sub:[]}], main:drop1,
+        note:"替换该位出现次数最少的 1 个数字；其余 4 位不变"});
+      const d2 = lowPos[1], drop2 = drop1.slice(); drop2[d2] = top2[d2];
+      out.push({name:"减二（" + POS_NAMES[d1] + " / " + POS_NAMES[d2] + " 各换 1 个）",
+        bets:[{main:drop2.slice(), sub:[]}], main:drop2,
+        note:"替换出现次数最少 2 位的数字"});
+      const highPos = [0, 1, 2, 3, 4].slice().sort(function(a, b){
+        return (cnt.posFreq[b][top1[b]] || 0) - (cnt.posFreq[a][top1[a]] || 0) || a - b; });
+      [1, 2].forEach(function(k){
+        const use = highPos.slice(0, k);
+        const lists = top1.map(function(d, i){
+          return use.indexOf(i) >= 0 ? [d, top2[i]].sort(function(x, y){ return x - y; }) : [d];
+        });
+        const outB = [];
+        (function rec(i, cur){
+          if(i === 5){ outB.push({main:cur.slice(), sub:[]}); return; }
+          for(let j = 0; j < lists[i].length; j++){ cur.push(lists[i][j]); rec(i + 1, cur); cur.pop(); }
+        })(0, []);
+        out.push({name:"增" + (k === 1 ? "一" : "二") + "（" + use.map(function(i){ return POS_NAMES[i]; }).join(" / ") +
+            " 各留 2 码，" + outB.length + " 注）", bets:outB,
+          main:lists.map(function(a, i){ return POS_NAMES[i] + " " + a.map(pad2).join("/"); }).join(" · "),
+          note:"把频率最高的 " + k + " 位扩成 2 个数字，做定位小复式", plain:true});
+      });
+      return out;
+    }
+
+    const need = g.mainPick;
+    const base = baseBet.main.slice().sort(function(a, b){ return a - b; });
+    const baseSub = (baseBet.sub || []).slice();
+    const outPool = mainPool().filter(function(n){ return base.indexOf(n) < 0; });
+    const lowFirst = base.slice().sort(function(a, b){ return (cm[a] || 0) - (cm[b] || 0) || b - a; });
+    const highFirst = outPool.slice().sort(function(a, b){ return (cm[b] || 0) - (cm[a] || 0) || a - b; });
+
+    function replace(k){
+      const drop = lowFirst.slice(0, k);
+      const dropMin = Math.min.apply(null, drop.map(function(n){ return cm[n] || 0; }));
+      const cand = highFirst.filter(function(n){ return (cm[n] || 0) > dropMin; });
+      const add = (cand.length >= k ? cand : highFirst).slice(0, k);
+      const main = base.filter(function(n){ return drop.indexOf(n) < 0; }).concat(add).sort(function(a, b){ return a - b; });
+      return {main:main, drop:drop, add:add};
+    }
+    if(lowFirst.length >= 2 && highFirst.length >= 1){
+      const r1 = replace(1);
+      out.push({name:"减一（移出最低频 1 个）", bets:[{main:r1.main, sub:baseSub.slice()}], main:r1.main,
+        note:"移出 " + pad2(r1.drop[0]) + "（" + (cm[r1.drop[0]] || 0) + " 次）→ 补入 " + pad2(r1.add[0]) + "（" + (cm[r1.add[0]] || 0) + " 次）"});
+    }
+    if(lowFirst.length >= 3 && highFirst.length >= 2){
+      const r2 = replace(2);
+      out.push({name:"减二（移出最低频 2 个）", bets:[{main:r2.main, sub:baseSub.slice()}], main:r2.main,
+        note:"移出 " + r2.drop.map(pad2).join(" / ") + " → 补入 " + r2.add.map(pad2).join(" / ")});
+    }
+    [1, 2].forEach(function(k){
+      const add = highFirst.slice(0, k);
+      if(!add.length) return;
+      const all = base.concat(add).sort(function(a, b){ return a - b; });
+      const total = comb(all.length, need);
+      const bets = kCombos(all, need, 30).map(function(m){ return {main:m, sub:baseSub.slice()}; });
+      out.push({name:"增" + (k === 1 ? "一" : "二") + "（加 " + k + " 个高频号，复式 " + total + " 注）",
+        bets:bets, main:all,
+        note:"补入 " + add.map(function(n){ return pad2(n) + "（" + (cm[n] || 0) + " 次）"; }).join(" / ")});
+    });
+    return out;
+  }
+
+  function aggAdvice(g, cnt, hist, baseBet){
+    const cm = cnt.main;
+    const rows = [];
+    let totalM = 0;
+    Object.keys(cm).forEach(function(k){ totalM += cm[k] || 0; });
+    if(!totalM) totalM = 1;
+    const histN = hist.length || 1;
+
+    function rng(key){
+      const arr = hist.map(function(m){ return m[key]; }).filter(function(v){ return typeof v === "number" && isFinite(v); });
+      if(!arr.length) return null;
+      const s = arr.slice().sort(function(a, b){ return a - b; });
+      return {lo:quantile(s, 0.25), hi:quantile(s, 0.75)};
+    }
+    const baseM = (baseBet && baseBet.main && baseBet.main.length) ? metrics(baseBet.main, null) : null;
+    function act(key){
+      if(!baseM) return "—";
+      const v = baseM[key];
+      if(typeof v !== "number") return String(v);
+      return String(Math.round(v * 10) / 10);
+    }
+
+    const bt = bigThr(), lo = g.digits ? 0 : g.mainMin, hi = g.digits ? 9 : g.mainMax;
+    let bigSum = 0;
+    for(let n = bt; n <= hi; n++) bigSum += (cm[n] || 0);
+    const share = bigSum / totalM, theory = (hi - bt + 1) / (hi - lo + 1);
+    const rBig = rng("big");
+    let bigTip;
+    if(share > theory * 1.12) bigTip = "汇总结果偏大号（大号出现占比 " + Math.round(share * 100) + "%，理论 " + Math.round(theory * 100) + "%），组合可适度加大号权重";
+    else if(share < theory * 0.88) bigTip = "汇总结果偏小号（大号出现占比 " + Math.round(share * 100) + "%，理论 " + Math.round(theory * 100) + "%），组合可适度加小号权重";
+    else bigTip = "大小分布接近理论值（大号占比 " + Math.round(share * 100) + "%），保持均衡即可";
+    if(rBig) bigTip += "；近 100 期大号个数多在 " + Math.round(rBig.lo) + "~" + Math.round(rBig.hi) + " 个";
+    rows.push({name:g.digits ? "大数 / 小数" : "大号 / 小号", tip:bigTip, act:act("big")});
+
+    if(g.digits){
+      for(let i = 0; i < 5; i++){
+        const arr = [];
+        for(let d = 0; d <= 9; d++) arr.push({d:d, c:(cnt.posFreq[i] || [])[d] || 0});
+        arr.sort(function(a, b){ return b.c - a.c || a.d - b.d; });
+        rows.push({name:POS_NAMES[i],
+          tip:"热号 " + arr.slice(0, 3).map(function(x){ return x.d + "（" + x.c + "）"; }).join(" / ")
+            + "；冷号 " + arr.slice(-2).map(function(x){ return x.d; }).join(" / "),
+          act:(baseBet && baseBet.main && baseBet.main[i] != null) ? String(baseBet.main[i]) : "—"});
+      }
+    }else{
+      const zs = [0, 0, 0];
+      for(let n = lo; n <= hi; n++) zs[zoneOf(n)] += (cm[n] || 0);
+      const minZ = zs.indexOf(zs.slice().sort(function(a, b){ return a - b; })[0]);
+      const zeroCnt = hist.filter(function(m){ return ("" + m.zone).split(":").indexOf("0") >= 0; }).length;
+      rows.push({name:"断区判断（三区比）",
+        tip:["一", "二", "三"][minZ] + "区在汇总中出现最少（合计 " + zs[minZ] + " 次，占 " + Math.round(zs[minZ] / totalM * 100) + "%），"
+          + "可考虑「断" + ["一", "二", "三"][minZ] + "区」或该区仅留 1 个号码；近 100 期出现断区的有 " + zeroCnt + " 期（" + Math.round(zeroCnt / histN * 100) + "%），断区属低概率结构，更稳妥是三区各有号码",
+        act:baseM ? baseM.zone : "—"});
+    }
+
+    const defs = [
+      ["odd", g.digits ? "奇数个数" : "奇偶比（奇数个数）", "个奇数"],
+      ["prime", "质数个数", "个质数"],
+      ["sum", g.digits ? "五位和值" : "和值", ""],
+      ["span", "跨度", ""],
+      ["cons", g.digits ? "邻位连号对数" : "连号组数", ""],
+      ["rep", g.digits ? "与上期同位重号位数" : "与上期重号个数", ""]
+    ];
+    defs.forEach(function(d){
+      const r = rng(d[0]);
+      if(!r) return;
+      rows.push({name:d[1],
+        tip:"历史近 100 期常见 " + Math.round(r.lo * 10) / 10 + " ~ " + Math.round(r.hi * 10) / 10
+          + "，基准组合可控制在 " + Math.ceil(r.lo) + " ~ " + Math.floor(r.hi) + " 之间",
+        act:act(d[0])});
+    });
+
+    if(!g.digits){
+      const subRank = ballPool().map(function(n){ return {n:n, c:cnt.sub[n] || 0}; })
+        .sort(function(a, b){ return b.c - a.c || a.n - b.n; })
+        .filter(function(x){ return x.c > 0; });
+      rows.push({name:g.subLabel + "推荐",
+        tip:subRank.length
+          ? ("汇总频率较高：" + subRank.slice(0, Math.max(2, g.subPick)).map(function(x){ return pad2(x.n) + "（" + x.c + " 次）"; }).join(" / "))
+          : "暂无" + g.subLabel + "汇总数据，可先在其他标签页生成含副区的结果",
+        act:(baseBet && baseBet.sub && baseBet.sub.length) ? baseBet.sub.map(pad2).join(" ") : "—"});
+    }
+    return rows;
+  }
+
+  function aggBuild(g){
+    const list = aggSourceList(g);
+    const picked = list.filter(function(s){ return WB.agg.on[s.key] !== 0; });
+    const cnt = aggCount(g, picked);
+    const opts = aggBaseOptions(g, list, cnt);
+    let base = opts[0];
+    for(let i = 0; i < opts.length; i++){ if(opts[i].v === WB.agg.baseOn){ base = opts[i]; break; } }
+    const hasData = picked.length > 0 && cnt.bets > 0;
+    const variants = hasData ? aggVariants(g, cnt, base.bet) : [];
+    const advice = hasData ? aggAdvice(g, cnt, histMetrics(buildCtx()), base.bet) : [];
+    const res = [];
+    variants.forEach(function(v){
+      v.bets.forEach(function(b){ if(res.length < 40) res.push(b); });
+    });
+    WB.agg.res = res;
+    return {list:list, picked:picked, cnt:cnt, bets:cnt.bets, opts:opts, base:base, variants:variants, advice:advice};
+  }
+
+  function viewAgg(g){
+    const info = aggBuild(g);
+    const h = [];
+    h.push('<div class="wb-block">');
+    h.push('<div class="wb-tip">把「快捷策略 / 智能推荐 / 离散型筛选 / 跨彩种对比 / 复式智能选号 / 胆拖·定位智能选号」已生成的全部结果汇总，统计每个号码出现次数；再按频率给出「减一 / 减二 / 增一 / 增二」的组合调整推荐，并注释大号小号、断区等结构建议。彩票开奖完全随机，统计结果不构成预测依据，仅供数据统计与娱乐参考。</div>');
+    h.push('<div class="wb-row"><span class="lb">汇总来源</span>');
+    if(!info.list.length){
+      h.push('<span class="hint">尚无智能选号结果。请先在其他标签页生成号码；「复式选号 / 胆拖选号」页可点「智能填充」。</span>');
+    }else{
+      info.list.forEach(function(s){
+        h.push('<label class="hint" style="margin-right:12px"><input type="checkbox" data-act="a-on" data-k="' + s.key + '"'
+          + (WB.agg.on[s.key] !== 0 ? ' checked' : '') + '> ' + s.label + '（' + s.bets.length + ' 注'
+          + (s.note ? '，' + s.note : '') + '）</label>');
+      });
+    }
+    h.push('</div>');
+    if(info.list.length){
+      h.push('<div class="wb-row"><span class="lb">基准组合</span><select class="sel" data-act="a-base">'
+        + info.opts.map(function(o){
+            return '<option value="' + o.v + '"' + (info.base.v === o.v ? ' selected' : '') + '>' + o.label + '</option>';
+          }).join("")
+        + '</select><button class="btn primary" data-act="a-copy">复制全部推荐</button></div>');
+    }
+    h.push('</div>');
+
+    if(!info.bets){
+      h.push('<div class="empty">' + (info.list.length ? "已勾选来源暂无号码数据。" : "先在「快捷策略 / 智能推荐 / 复式选号 / 胆拖选号」等标签页生成号码，再回到本页查看汇总。") + '</div>');
+      return h.join("");
+    }
+
+    const rank = aggRankMain(g, info.cnt.main);
+    const poolSize = rank.length;
+    const avg = info.bets * (g.digits ? 5 : g.mainPick) / poolSize;
+    h.push('<div class="kv"><span class="item">参与汇总：<b>' + info.picked.length + '</b> 个来源</span>'
+      + '<span class="item">总注数：<b>' + info.bets + '</b></span>'
+      + '<span class="item">号码平均出现：<b>' + (Math.round(avg * 10) / 10) + '</b> 次</span>'
+      + '<span class="item">基准：<b>' + esc(info.base.label) + '</b></span></div>');
+
+    h.push('<div class="wb-tip" style="margin-top:12px">频率表（' + (g.digits ? "按数字合并统计，5 位合计" : "号码 " + g.mainMin + "~" + g.mainMax) + '，高亮为高于平均 1.25 倍的热号）</div>');
+    h.push('<div style="overflow:auto;margin-top:8px"><table class="cond"><thead><tr>'
+      + '<th>号码</th><th>出现次数</th><th>占比</th><th>' + (g.digits ? "所在数字段" : "分区") + '</th><th>判定</th></tr></thead><tbody>');
+    rank.forEach(function(r){
+      const pct = Math.round(r.c / (info.bets * (g.digits ? 5 : g.mainPick)) * 1000) / 10;
+      let tag = "温号", cls = "auto";
+      if(r.c >= avg * 1.25){ tag = "热号"; cls = "hit"; }
+      else if(r.c <= avg * 0.75){ tag = "冷号"; cls = "off"; }
+      h.push('<tr><td class="cname">' + (g.digits ? String(r.n) : pad2(r.n)) + '</td><td>' + r.c + ' 次</td>'
+        + '<td>' + pct + '%</td><td class="off">' + zoneTag(r.z) + '</td>'
+        + '<td><span class="' + cls + '">' + tag + '</span></td></tr>');
+    });
+    h.push('</tbody></table></div>');
+
+    h.push('<div class="wb-tip" style="margin-top:14px">组合推荐（基于基准组合：' + esc(info.base.label) + '，按汇总频率做减一 / 减二 / 增一 / 增二调整）</div>');
+    h.push('<div class="wb-row" style="margin-top:6px"><span class="lb">基准</span>'
+      + ballsHTML(info.base.bet.main, info.base.bet.sub, g.digits)
+      + '<span class="hint">' + (g.digits ? "" : "") + esc(structNote(g, info.base.bet.main, info.base.bet.sub)) + '</span></div>');
+    h.push('<div class="bets" style="margin-top:8px">');
+    info.variants.forEach(function(v, i){
+      const balls = (v.main && v.main.length && !v.plain)
+        ? ballsHTML(v.main, (v.bets[0] && v.bets[0].sub) || [], g.digits)
+        : (v.bets[0] ? ballsHTML(v.bets[0].main, v.bets[0].sub, g.digits) : '<span class="off">' + esc(String(v.main || "")) + '</span>');
+      h.push('<div class="bet"><span class="idx">' + (i + 1) + '</span>' + balls
+        + '<span class="hint"><b>' + esc(v.name) + '</b> · ' + esc(v.note)
+        + (v.plain ? '' : (' · ' + esc(structNote(g, v.main, []))))
+        + '</span></div>');
+    });
+    h.push('</div>');
+
+    h.push('<div class="wb-tip" style="margin-top:16px">当前选号建议（依据汇总频率与近 100 期真实开奖结构分布）</div>');
+    h.push('<div style="overflow:auto;margin-top:8px"><table class="cond"><thead><tr>'
+      + '<th>项目</th><th>建议</th><th>基准实际</th></tr></thead><tbody>');
+    info.advice.forEach(function(r){
+      h.push('<tr><td class="cname">' + esc(r.name) + '</td><td class="off">' + esc(r.tip) + '</td>'
+        + '<td>' + esc(String(r.act)) + '</td></tr>');
+    });
+    h.push('</tbody></table></div>');
+    h.push('<div class="wb-tip warn" style="margin-top:10px">以上推荐由频率统计与结构分布自动生成，同一号码出现次数多少不改变下一期各号码等概率开出的事实，请理性购彩。</div>');
+    return h.join("");
+  }
+
+
+  /* 智能选号 / 汇总统计的事件代理：捕获阶段先处理，避免改动原有工作台绑定 */
+  (function initAggExtra(){
+    if(!WB.multiCfg) WB.multiCfg = {strategy:"hot", level:"mid"};
+    if(!WB.danCfg) WB.danCfg = {strategy:"hot", level:"mid"};
+    if(!WB.agg) WB.agg = {on:{}, baseOn:"freq", res:[], hint:""};
+    document.addEventListener("click", function(ev){
+      const t = ev.target;
+      const el = (t && t.closest) ? t.closest("[data-act]") : null;
+      if(!el) return;
+      const act = el.getAttribute("data-act");
+      if(act === "m-main" || act === "m-sub" || act === "m-pos" || act === "m-clear"){ WB.multi.smart = false; return; }
+      if(act === "x-main" || act === "x-sub" || act === "x-pos" || act === "x-clear"){ WB.dan.smart = false; return; }
+      const g = GAMES[state.game];
+      if(act === "m-smart"){ ev.preventDefault(); ev.stopPropagation(); smartFillMulti(g); renderWorkbench(); }
+      else if(act === "x-smart"){ ev.preventDefault(); ev.stopPropagation(); smartFillDan(g); renderWorkbench(); }
+      else if(act === "a-copy"){
+        ev.preventDefault(); ev.stopPropagation();
+        if((WB.agg.res || []).length) copyText(betsText(WB.agg.res, !!g.digits));
+        renderWorkbench();
+      }
+    }, true);
+    document.addEventListener("change", function(ev){
+      const t = ev.target;
+      const el = (t && t.closest) ? t.closest("[data-act]") : null;
+      if(!el) return;
+      const act = el.getAttribute("data-act");
+      if(act === "m-strat"){ WB.multiCfg.strategy = el.value; }
+      else if(act === "m-level"){ WB.multiCfg.level = el.value; }
+      else if(act === "x-strat"){ WB.danCfg.strategy = el.value; }
+      else if(act === "x-level"){ WB.danCfg.level = el.value; }
+      else if(act === "a-on"){ WB.agg.on[el.getAttribute("data-k")] = el.checked ? 1 : 0; WB.agg.baseOn = "freq"; }
+      else if(act === "a-base"){ WB.agg.baseOn = el.value; }
+      else return;
+      ev.stopPropagation();
+      renderWorkbench();
+    }, true);
+  })();
+
   /* ================= 选号工作台：交互 ================= */
   function wbBind(){
     const tabs = $("wbTabs"), body = $("wbBody");
@@ -3141,7 +3676,7 @@
   const PICK_MAX_REC = 200;
   const PICK_MAX_BET = 200;
 
-  const PICK_SRC = {quick:"快捷策略", smart:"智能推荐", disc:"离散型筛选", multi:"复式选号", dan:"胆拖选号", lock:"定位锁定", cross:"跨彩种对比"};
+  const PICK_SRC = {quick:"快捷策略", smart:"智能推荐", disc:"离散型筛选", multi:"复式选号", dan:"胆拖选号", lock:"定位锁定", cross:"跨彩种对比", agg:"智能汇总"};
   const DLT_PRIZE = {"5+2":"一等奖","5+1":"二等奖","5+0":"三等奖","4+2":"四等奖","4+1":"五等奖","3+2":"六等奖","4+0":"七等奖","3+1":"八等奖","2+2":"八等奖","3+0":"九等奖","2+1":"九等奖","1+2":"九等奖","0+2":"九等奖"};
   const SSQ_PRIZE = {"6+1":"一等奖","6+0":"二等奖","5+1":"三等奖","5+0":"四等奖","4+1":"四等奖","4+0":"五等奖","3+1":"五等奖","2+1":"六等奖","1+1":"六等奖","0+1":"六等奖"};
 
@@ -3230,6 +3765,7 @@
   }
 
   function curBets(g){
+    if(WB.mode === "agg") return (WB.agg.res || []).slice();
     if(WB.mode === "quick") return WB.quick.res || [];
     if(WB.mode === "smart") return WB.smart.res || [];
     if(WB.mode === "disc") return WB.disc.res || [];

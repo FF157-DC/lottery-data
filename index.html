@@ -437,6 +437,7 @@
         <button class="wb-tab" data-mode="disc">离散型筛选</button>
         <button class="wb-tab" data-mode="multi">复式选号</button>
         <button class="wb-tab" data-mode="dan" id="danTab">胆拖选号</button>
+        <button class="wb-tab" data-mode="cross">跨彩种对比</button>
       </div>
       <span class="spacer"></span>
       <span class="hint" id="wbHint">金额按 2.00 元/注计算</span>
@@ -1934,6 +1935,7 @@
     disc:{want:5, level:"mid", res:[], useManual:false, manual:{cv:{},gap:{},sd:{},uniq:{},span:{}}, hint:""},
     multi:{main:[], sub:[], pos:[[],[],[],[],[]]},
     dan:{dan:[], drag:[], sdan:[], sdrag:[], pos:[[],[],[],[],[]]},
+    cross:{want:5, trendN:30, strategy:"both", res:[], hint:""},
     detail:false
   };
 
@@ -2434,6 +2436,7 @@
       WB.dan = {dan:[], drag:[], sdan:[], sdrag:[], pos:[[],[],[],[],[]]};
       WB.quick.res = []; WB.smart.res = []; WB.smart.hint = "";
       WB.disc.res = []; WB.disc.hint = ""; WB.detail = false;
+      WB.cross.res = []; WB.cross.hint = "";
     }
     const danTab = $("danTab");
     if(danTab) danTab.textContent = g.digits ? "定位锁定" : "胆拖选号";
@@ -2447,6 +2450,7 @@
     }
     let html;
     if(WB.mode==="smart") html = viewSmart(g);
+    else if(WB.mode==="cross") html = viewCross(g);
     else if(WB.mode==="disc") html = viewDisc(g);
     else if(WB.mode==="multi") html = viewMulti(g);
     else if(WB.mode==="dan") html = viewDan(g);
@@ -2464,6 +2468,247 @@
         body.appendChild(bar);
       }
     }catch(e){}
+  }
+
+  /* ================= 选号工作台：双色球 × 大乐透 跨彩种对比 ================= */
+  const CROSS_LABEL = {both:"双热共振", hedge:"冷热对冲", flow:"跨期流转"};
+
+  function crossMain(it, game){
+    if(!it) return [];
+    const raw = (game === "dlt") ? it.front : it.red;
+    return (raw || []).map(Number);
+  }
+  function crossSub(it, game){
+    if(!it) return [];
+    const raw = (game === "dlt") ? it.back : (it.blue == null ? [] : [it.blue]);
+    return (raw || []).map(Number);
+  }
+  function crossListOf(game){
+    let arr = [];
+    try{ arr = mergeAll(game, []) || []; }catch(e){ arr = []; }
+    return arr.slice().sort(function(a,b){
+      const x = Number(String(a && a.issue != null ? a.issue : "").replace(/\D/g,"")) || 0;
+      const y = Number(String(b && b.issue != null ? b.issue : "").replace(/\D/g,"")) || 0;
+      return y - x;
+    });
+  }
+
+  function crossCtx(){
+    const st = WB.cross;
+    const N = Math.max(10, Math.min(100, st.trendN || 30));
+    function build(game){
+      const G = GAMES[game];
+      const list = crossListOf(game);
+      const top = list.slice(0, N);
+      const freq = {}, subFreq = {}, omit = {};
+      top.forEach(function(it){
+        crossMain(it, game).forEach(function(n){ freq[n] = (freq[n]||0) + 1; });
+        crossSub(it, game).forEach(function(n){ subFreq[n] = (subFreq[n]||0) + 1; });
+      });
+      for(let n = G.mainMin; n <= G.mainMax; n++){
+        let o = 0;
+        for(let i = 0; i < list.length; i++){ if(crossMain(list[i], game).indexOf(n) >= 0) break; o++; }
+        omit[n] = o;
+      }
+      for(let n = G.subMin; n <= G.subMax; n++){
+        let o = 0;
+        for(let i = 0; i < list.length; i++){ if(crossSub(list[i], game).indexOf(n) >= 0) break; o++; }
+        omit["s" + n] = o;
+      }
+      return {game:game, list:list, top:top, freq:freq, subFreq:subFreq, omit:omit,
+              n: Math.max(1, top.length), latest: list[0] || null};
+    }
+    return {S: build("ssq"), D: build("dlt"), N: N};
+  }
+
+  function crossScore(d, n, game){
+    const st = WB.cross;
+    const S = d.S, D = d.D;
+    const fs = (S.freq[n] || 0) / S.n;
+    const fd = (D.freq[n] || 0) / D.n;
+    const mine = (game === "ssq") ? S : D;
+    const other = (game === "ssq") ? D : S;
+    const otherGame = (game === "ssq") ? "dlt" : "ssq";
+    if(st.strategy === "hedge") return Math.max(0.05, Math.abs(fs - fd) * 120 + (fs + fd) * 16);
+    if(st.strategy === "flow"){
+      let hit = 0;
+      other.list.slice(0, 3).forEach(function(it){ if(crossMain(it, otherGame).indexOf(n) >= 0) hit++; });
+      const miss = Math.min(30, mine.omit[n] == null ? 30 : mine.omit[n]);
+      return Math.max(0.05, hit * 16 + miss * 1.2 + (fs + fd) * 18);
+    }
+    const both = (fs > 0 && fd > 0) ? 10 : 0;
+    return Math.max(0.05, (fs + fd) * 100 + both);
+  }
+
+  function crossPick(pool, weight, k){
+    const left = pool.slice(), out = [];
+    while(out.length < k && left.length){
+      let total = 0;
+      for(let i = 0; i < left.length; i++) total += Math.max(1e-6, weight(left[i]));
+      let r = Math.random() * total, idx = left.length - 1;
+      for(let i = 0; i < left.length; i++){
+        r -= Math.max(1e-6, weight(left[i]));
+        if(r <= 0){ idx = i; break; }
+      }
+      out.push(left[idx]);
+      left.splice(idx, 1);
+    }
+    return out;
+  }
+
+  function crossOk(main){
+    const arr = main.slice().sort(function(a,b){ return a-b; });
+    let cons = 0;
+    for(let i = 1; i < arr.length; i++){ if(arr[i] - arr[i-1] === 1) cons++; }
+    if(cons > 2) return false;
+    const odd = arr.filter(function(n){ return n % 2 === 1; }).length;
+    if(odd === 0 || odd === arr.length) return false;
+    return true;
+  }
+
+  function genCross(){
+    const g = GAMES[state.game];
+    const st = WB.cross;
+    st.res = []; st.hint = "";
+    if(g.digits){
+      st.hint = "排列五为定位数字玩法，不含前区/后区结构，暂不参与双色球与大乐透的对比推荐，请切换到双色球或超级大乐透页面使用。";
+      return;
+    }
+    const d = crossCtx();
+    const lack = [];
+    if(d.S.n < 10) lack.push("双色球 " + d.S.list.length + " 期");
+    if(d.D.n < 10) lack.push("大乐透 " + d.D.list.length + " 期");
+    if(lack.length){
+      st.hint = "跨彩种对比至少需要两个彩种各有 10 期开奖数据，当前不足：" + lack.join("、") + "。请先在对应彩种页面刷新或录入数据。";
+      return;
+    }
+    const pool = [];
+    for(let n = g.mainMin; n <= g.mainMax; n++) pool.push(n);
+    const wMap = {};
+    pool.forEach(function(n){ wMap[n] = Math.pow(crossScore(d, n, state.game), 1.5); });
+    const subPool = [];
+    for(let n = g.subMin; n <= g.subMax; n++) subPool.push(n);
+    const mine = (state.game === "ssq") ? d.S : d.D;
+    const other = (state.game === "ssq") ? d.D : d.S;
+    const otherGame = (state.game === "ssq") ? "dlt" : "ssq";
+    const subW = {};
+    subPool.forEach(function(n){
+      const own = (mine.subFreq[n] || 0) / mine.n;
+      const oth = (other.subFreq[n] || 0) / other.n;
+      subW[n] = Math.pow(Math.max(0.015, own * 0.7 + oth * 0.3), 1.1) + 0.02;
+    });
+    const otherLatest = crossMain(other.latest, otherGame);
+    const want = Math.max(1, Math.min(20, st.want || 5));
+    const seen = {}, res = [];
+    let tries = 0;
+    while(res.length < want && tries < 800){
+      tries++;
+      const main = crossPick(pool, function(n){ return wMap[n]; }, g.mainPick).sort(function(a,b){ return a-b; });
+      if(!crossOk(main)) continue;
+      const sub = crossPick(subPool, function(n){ return subW[n]; }, g.subPick).sort(function(a,b){ return a-b; });
+      const key = main.join(",") + "|" + sub.join(",");
+      if(seen[key]) continue;
+      seen[key] = 1;
+      let sc = 0;
+      main.forEach(function(n){ sc += crossScore(d, n, state.game); });
+      res.push({main:main, sub:sub, meta:{score: sc / main.length, ov: main.filter(function(n){ return otherLatest.indexOf(n) >= 0; }).length}});
+    }
+    st.res = res;
+    if(!res.length){
+      st.hint = "在「" + CROSS_LABEL[st.strategy] + "」策略下重试 " + tries + " 次仍未组出符合均衡条件的号码，可换一种对比策略或减少注数。";
+    }else if(res.length < want){
+      st.hint = "仅生成 " + res.length + " 注（目标 " + want + " 注），可调整对比窗口或换策略后重试。";
+    }
+  }
+
+  function viewCross(g){
+    const st = WB.cross;
+    const d = crossCtx();
+    const S = d.S, D = d.D;
+    const h = [];
+    h.push('<div class="wb-block">');
+    h.push('<div class="wb-row"><span class="lb">对比策略</span>');
+    ["both","hedge","flow"].forEach(function(v){
+      h.push('<button class="wb-tab' + (st.strategy === v ? ' active' : '') + '" data-act="c-strategy" data-v="' + v + '">' + CROSS_LABEL[v] + '</button>');
+    });
+    h.push('</div>');
+    h.push('<div class="wb-row"><span class="lb">生成注数</span><select class="sel" data-act="c-want">'
+      + [1,3,5,10,20].map(function(c){ return '<option value="' + c + '"' + (st.want === c ? ' selected' : '') + '>' + c + ' 注</option>'; }).join("") + '</select>');
+    h.push('<span class="lb">对比窗口</span><select class="sel" data-act="c-trendn">'
+      + [10,20,30,50,100].map(function(c){ return '<option value="' + c + '"' + (st.trendN === c ? ' selected' : '') + '>近 ' + c + ' 期</option>'; }).join("") + '</select>');
+    h.push('<button class="btn primary" data-act="c-gen">生成对比推荐</button>');
+    if(st.res.length) h.push('<button class="btn" data-act="c-copy">复制全部</button>');
+    h.push('</div>');
+    h.push('<div class="wb-tip">同一组数字在双色球与大乐透之间来回出现属于随机现象，这里只是把两个彩种近 N 期的号码频次放在同一张表里对照：'
+      + '「双热共振」取两个彩种都高频的号码；「冷热对冲」取一边高频、一边低频的号码；「跨期流转」偏重另一彩种近 3 期刚开出、本彩种遗漏较久的号码。'
+      + '开奖相互独立，跨彩种共现不代表存在关联，结果仅供数据统计与娱乐参考。</div>');
+    h.push('</div>');
+
+    h.push('<div class="kv"><span class="item">双色球：<b>' + (S.latest ? esc(S.latest.issue) : "—") + '</b> 期</span>'
+      + '<span class="item">大乐透：<b>' + (D.latest ? esc(D.latest.issue) : "—") + '</b> 期</span>'
+      + '<span class="item">对比窗口：<b>近 ' + d.N + ' 期</b></span>'
+      + '<span class="item">参与统计：<b>' + S.n + ' / ' + D.n + '</b></span></div>');
+
+    if(S.latest || D.latest){
+      if(S.latest) h.push('<div class="wb-row" style="margin-top:12px"><span class="lb">双色球最新</span>'
+        + ballsHTML(crossMain(S.latest, "ssq"), crossSub(S.latest, "ssq"), false)
+        + '<span class="hint">' + esc(S.latest.date || "") + '</span></div>');
+      if(D.latest) h.push('<div class="wb-row"><span class="lb">大乐透最新</span>'
+        + ballsHTML(crossMain(D.latest, "dlt"), crossSub(D.latest, "dlt"), false)
+        + '<span class="hint">' + esc(D.latest.date || "") + '</span></div>');
+      const sm = crossMain(S.latest, "ssq"), dm = crossMain(D.latest, "dlt");
+      const im = sm.filter(function(n){ return dm.indexOf(n) >= 0; });
+      const isub = crossSub(S.latest, "ssq").filter(function(n){ return crossSub(D.latest, "dlt").indexOf(n) >= 0; });
+      const parts = [];
+      if(im.length) parts.push("前区重合 " + im.length + " 个");
+      if(isub.length) parts.push("后区/蓝球重合 " + isub.length + " 个");
+      if(!parts.length) parts.push("两彩最近一期号码完全无重合");
+      h.push('<div class="wb-row"><span class="lb">两彩重合</span>'
+        + ((im.length || isub.length) ? ballsHTML(im, isub, false) : '<span class="off">本期无重合号码</span>')
+        + '<span class="hint">' + parts.join(" · ") + '</span></div>');
+    }
+
+    if(!g.digits && S.n >= 10 && D.n >= 10){
+      const sAvg = S.n * GAMES.ssq.mainPick / (GAMES.ssq.mainMax - GAMES.ssq.mainMin + 1);
+      const dAvg = D.n * GAMES.dlt.mainPick / (GAMES.dlt.mainMax - GAMES.dlt.mainMin + 1);
+      const sHot = Math.max(2, Math.ceil(sAvg * 1.15));
+      const dHot = Math.max(2, Math.ceil(dAvg * 1.15));
+      const rows = [];
+      for(let n = g.mainMin; n <= g.mainMax; n++){
+        const fs = S.freq[n] || 0, fd = D.freq[n] || 0;
+        let tag = "冷号", cls = "off";
+        if(fs >= sHot && fd >= dHot){ tag = "双热"; cls = "hit"; }
+        else if(fs >= sHot || fd >= dHot){ tag = "单热"; cls = "auto"; }
+        rows.push({n:n, fs:fs, fd:fd, sc:crossScore(d, n, state.game), tag:tag, cls:cls});
+      }
+      rows.sort(function(a,b){ return b.sc - a.sc; });
+      h.push('<div class="wb-tip" style="margin-top:14px">号码对照表：按「' + CROSS_LABEL[st.strategy] + '」交叉分降序，共 ' + rows.length + ' 个号码，显示前 15 个（双热阈值 ' + sHot + ' / ' + dHot + ' 次）</div>');
+      h.push('<div style="overflow:auto;margin-top:8px"><table class="cond"><thead><tr>'
+        + '<th>号码</th><th>双色球近 ' + d.N + ' 期</th><th>大乐透近 ' + d.N + ' 期</th><th>交叉分</th><th>判定</th></tr></thead><tbody>');
+      rows.slice(0, 15).forEach(function(r){
+        h.push('<tr><td class="cname">' + pad2(r.n) + '</td><td>' + r.fs + ' 次</td><td>' + r.fd + ' 次</td>'
+          + '<td>' + r.sc.toFixed(1) + '</td><td><span class="' + r.cls + '">' + r.tag + '</span></td></tr>');
+      });
+      h.push('</tbody></table></div>');
+    }
+
+    if(st.hint) h.push('<div class="wb-tip warn" style="margin-top:10px">' + esc(st.hint) + '</div>');
+
+    if(st.res.length){
+      h.push('<div class="kv" style="margin-top:12px"><span class="item">注数：<b>' + st.res.length + '</b></span>'
+        + '<span class="item">金额：<b>' + money(st.res.length) + ' 元</b></span>'
+        + '<span class="item">策略：<b>' + CROSS_LABEL[st.strategy] + '</b></span></div>');
+      h.push('<div class="bets">');
+      st.res.forEach(function(b, i){
+        h.push('<div class="bet"><span class="idx">' + (i+1) + '</span>' + ballsHTML(b.main, b.sub, g.digits)
+          + '<span class="hint">交叉分 ' + b.meta.score.toFixed(1)
+          + (b.meta.ov ? (' · 与另一彩种最新一期重合 ' + b.meta.ov + ' 个') : '') + '</span></div>');
+      });
+      h.push('</div>');
+    }else if(!g.digits && S.n >= 10 && D.n >= 10){
+      h.push('<div class="empty">选择对比策略后点击「生成对比推荐」。</div>');
+    }
+    return h.join("");
   }
 
   function viewQuick(g){
@@ -2845,6 +3090,11 @@
           if(g.digits){ if(lockCount(WB.dan.pos)) copyText(betsText(lockBets(), true)); }
           else if(danCount(g).total) copyText(betsText(danBets(g), false));
           break;
+        case "c-strategy":
+          WB.cross.strategy = el.getAttribute("data-v"); WB.cross.res = []; WB.cross.hint = ""; break;
+        case "c-gen": genCross(); break;
+        case "c-copy":
+          if(WB.cross.res.length) copyText(betsText(WB.cross.res, g.digits)); break;
         case "p-save": savePick(); break;
         default: return;
       }
@@ -2859,6 +3109,8 @@
       if(act==="s-want"){ WB.smart.want = parseInt(el.value,10)||5; }
       else if(act==="s-trendn"){ WB.smart.trendN = parseInt(el.value,10)||30; }
       else if(act==="d-want"){ WB.disc.want = parseInt(el.value,10)||5; }
+      else if(act==="c-want"){ WB.cross.want = parseInt(el.value,10)||5; }
+      else if(act==="c-trendn"){ WB.cross.trendN = parseInt(el.value,10)||30; WB.cross.res = []; WB.cross.hint = ""; }
       else if(act==="son"){ WB.smart.on[k] = el.checked?1:0; }
       else if(act==="smode"){ WB.smart.mode[k] = el.value; }
       else if(act==="d-manual"){ WB.disc.useManual = el.checked; WB.disc.res=[]; WB.disc.hint=""; }
@@ -2889,7 +3141,7 @@
   const PICK_MAX_REC = 200;
   const PICK_MAX_BET = 200;
 
-  const PICK_SRC = {quick:"快捷策略", smart:"智能推荐", disc:"离散型筛选", multi:"复式选号", dan:"胆拖选号", lock:"定位锁定"};
+  const PICK_SRC = {quick:"快捷策略", smart:"智能推荐", disc:"离散型筛选", multi:"复式选号", dan:"胆拖选号", lock:"定位锁定", cross:"跨彩种对比"};
   const DLT_PRIZE = {"5+2":"一等奖","5+1":"二等奖","5+0":"三等奖","4+2":"四等奖","4+1":"五等奖","3+2":"六等奖","4+0":"七等奖","3+1":"八等奖","2+2":"八等奖","3+0":"九等奖","2+1":"九等奖","1+2":"九等奖","0+2":"九等奖"};
   const SSQ_PRIZE = {"6+1":"一等奖","6+0":"二等奖","5+1":"三等奖","5+0":"四等奖","4+1":"四等奖","4+0":"五等奖","3+1":"五等奖","2+1":"六等奖","1+1":"六等奖","0+1":"六等奖"};
 
@@ -2981,6 +3233,7 @@
     if(WB.mode === "quick") return WB.quick.res || [];
     if(WB.mode === "smart") return WB.smart.res || [];
     if(WB.mode === "disc") return WB.disc.res || [];
+    if(WB.mode === "cross") return WB.cross.res || [];
     if(WB.mode === "multi") return multiBets(g);
     if(WB.mode === "dan") return g.digits ? lockBets() : danBets(g);
     return [];
